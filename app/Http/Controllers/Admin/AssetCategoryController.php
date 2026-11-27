@@ -65,6 +65,8 @@ class AssetCategoryController extends MasterController
             ['name' => 'gl_asset_account', 'label' => 'Asset account'],
             ['name' => 'gl_accumulated_depreciation_account', 'label' => 'Accumulated depreciation'],
             ['name' => 'gl_depreciation_expense_account', 'label' => 'Depreciation expense'],
+            ['type' => 'section', 'label' => 'Income-tax book', 'help' => 'Block of assets for tax depreciation (can be overridden per asset).'],
+            ['name' => 'it_block_id', 'label' => 'IT block', 'type' => 'select', 'options' => \App\Models\ItBlock::orderBy('code')->get()->mapWithKeys(fn ($b) => [$b->id => $b->label()])->all(), 'span' => 2],
         ];
     }
 

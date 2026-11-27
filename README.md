@@ -212,6 +212,42 @@ On a part's page, Company Admins and Asset Managers can post the following. Ever
 
 **Demo setup:** Precision Polymers has eight demo parts, with heaters and seals issued to an open WO and a few parts below reorder level.
 
+## Income-tax block-of-assets book
+
+**Configuration → Income-tax blocks** (Company Admin) defines the blocks with their Appendix I rates, for example Plant & machinery 15%, Computers 40%, Furniture & fittings 10% and Buildings 10%. Each block is flagged for **additional depreciation u/s 32(1)(iia)** if it qualifies.
+- Each **asset category** maps to a block.
+- An **asset** can override its block, mark itself not eligible for additional depreciation (e.g. second-hand machinery), and carry an **opening tax WDV**.
+- Taken-over assets without an opening tax WDV fall back to book NBV at go-live.
+
+**Accounting → Income-tax book** computes every financial year from the first one up to the chosen year. Each block is worked out like this:
+
+| Item | Rule |
+|---|---|
+| Opening WDV | Opening WDV + additions − sale proceeds of assets of the block sold in the year |
+| Normal depreciation | Full rate on (opening + additions used ≥ 180 days − sales), plus half rate on additions used < 180 days. Sales reduce the full-rate part first. |
+| Additional depreciation | 20% of the cost of new eligible plant & machinery, or 10% if used < 180 days. The other 10% is carried to the next year and shown as brought forward. It is capped at the WDV. |
+| Block below nil | Short-term capital gain u/s 50(1), with WDV nil and no depreciation |
+| Block ceases (all assets sold) with WDV left | Short-term capital loss u/s 50(2) |
+
+**Saving and storage:**
+- *Compute & save* (Admin or Asset Manager) stores the block-years.
+- It also stores a **per-asset IT book**, which allocates the block's normal depreciation to the assets still in it; additional depreciation is asset-specific.
+- Each asset's **IT accumulated depreciation and tax WDV** are stored in their own columns. The Companies Act book, runs and entries are never touched.
+- The page flags when the register has changed since the last save.
+
+**Reports** (Reports → Income tax, Excel / PDF):
+- **Form 3CD clause 32(a)** schedule
+- **IT additions with put-to-use dates**
+- **Income-tax asset book**
+- **Deferred tax summary**: book NBV vs tax WDV by block, opening and closing DTL/(DTA) at the company tax rate, and the P&L charge. The default rate is 25.168% (s.115BAA), and it can be changed on the page.
+
+**Limitations:**
+- GST/forex/subsidy adjustments (cl. 32(a)(iii)) are shown as nil.
+- Cost is the asset's original cost.
+- Assets acquired before the first FY in the system must carry an opening tax WDV, or they use book NBV.
+
+**Demo setup:** Precision Polymers is seeded with five blocks and FY 2024-25 to 2025-26 computed.
+
 ## Logins (password for all: `password`)
 
 - plant@precisionpolymers.in: Plant Head (Asset Manager). This is the demo second approver.

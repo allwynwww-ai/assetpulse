@@ -16,7 +16,7 @@ class Asset extends TenantModel
             'purchase_date' => 'date',
             'capitalization_date' => 'date',
             'invoice_date' => 'date',
-            'opening_balance_date' => 'date',
+            'opening_balance_date' => 'date', 'it_additional_eligible' => 'boolean', 'it_opening_wdv' => 'decimal:2', 'it_accumulated_depreciation' => 'decimal:2', 'it_wdv' => 'decimal:2',
             'last_depreciation_date' => 'date',
             'warranty_expiry_date' => 'date',
             'insurance_expiry_date' => 'date',
@@ -132,4 +132,7 @@ class Asset extends TenantModel
     {
         return route('assets.show', $this);
     }
+
+    public function itBlock(): \Illuminate\Database\Eloquent\Relations\BelongsTo { return $this->belongsTo(ItBlock::class)->withTrashed(); }
+    public function itEntries(): \Illuminate\Database\Eloquent\Relations\HasMany { return $this->hasMany(ItAssetEntry::class); }
 }

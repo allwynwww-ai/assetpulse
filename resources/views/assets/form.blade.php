@@ -161,6 +161,23 @@
                     </div>
                 </div>
 
+                {{-- Income-tax book --}}
+                <div class="card">
+                    <div class="card-header"><div class="card-title">Income-tax book</div><div class="text-xs text-ink3">Block of assets for tax depreciation – separate from the Companies Act book</div></div>
+                    <div class="card-body grid gap-5 md:grid-cols-3">
+                        <div><label class="form-label" for="f_itb">IT block</label>
+                            <select id="f_itb" name="it_block_id" class="form-input"><option value="">As per category</option>@foreach ($itBlocks ?? [] as $id => $l)<option value="{{ $id }}" @selected((string) $v('it_block_id') === (string) $id)>{{ $l }}</option>@endforeach</select>
+                            @error('it_block_id')<p class="form-error">{{ $message }}</p>@enderror</div>
+                        <div><label class="form-label" for="f_itadd">Additional depreciation</label>
+                            @php $ite = (string) old('it_additional_eligible', $asset->it_additional_eligible === null ? '' : ($asset->it_additional_eligible ? '1' : '0')); @endphp
+                            <select id="f_itadd" name="it_additional_eligible" class="form-input"><option value="">As per block</option><option value="1" @selected($ite === '1')>Eligible (new P&amp;M)</option><option value="0" @selected($ite === '0')>Not eligible (second-hand / office)</option></select>
+                            @error('it_additional_eligible')<p class="form-error">{{ $message }}</p>@enderror</div>
+                        <div><label class="form-label" for="f_itwdv">Opening tax WDV (taken-over assets)</label>
+                            <input id="f_itwdv" type="number" step="0.01" min="0" name="it_opening_wdv" value="{{ $v('it_opening_wdv') }}" class="form-input tabular-nums" placeholder="Book NBV if blank">
+                            @error('it_opening_wdv')<p class="form-error">{{ $message }}</p>@enderror</div>
+                    </div>
+                </div>
+
                 {{-- Warranty --}}
                 <div class="card">
                     <div class="card-header"><div class="card-title">Warranty, insurance, AMC & notes</div></div>

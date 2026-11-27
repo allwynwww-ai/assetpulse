@@ -182,6 +182,13 @@
                                 if ((float) $asset->opening_accumulated_depreciation > 0) { $depRows[] = ['Opening acc. dep.', inr($asset->opening_accumulated_depreciation).' · '.fmt_date($asset->opening_balance_date)]; }
                             @endphp
                             {!! $section('Depreciation', 'calculator', $dl($depRows)) !!}
+                            @php
+                                $itb = \App\Models\ItBlock::find($asset->it_block_id ?: \App\Models\AssetCategory::withTrashed()->whereKey($asset->asset_category_id)->value('it_block_id'));
+                                $itLast = \App\Models\ItAssetEntry::where('asset_id', $asset->id)->latest('financial_year_id')->first();
+                            @endphp
+                            @if ($itb || $itLast)
+                                {!! $section('Income-tax book', 'layers', $dl([['IT block', $itb ? $itb->label().($asset->it_block_id ? ' (asset override)' : '') : null], ['Additional dep.', $asset->it_additional_eligible === null ? ($itb?->additional_eligible ? 'Per block – eligible' : 'Per block – not eligible') : ($asset->it_additional_eligible ? 'Eligible' : 'Not eligible')], ['IT accumulated dep.', $itLast ? inr($asset->it_accumulated_depreciation) : 'Not computed yet'], ['Tax WDV', $asset->it_wdv !== null ? inr($asset->it_wdv) : null]])) !!}
+                            @endif
                             {!! $section('Warranty, insurance & AMC', 'shield', $dl([['Warranty expiry', fmt_date($asset->warranty_expiry_date)], ['Insurance policy', $asset->insurance_policy_number, true], ['Insurance expiry', fmt_date($asset->insurance_expiry_date)], ['AMC', $asset->amc_vendor ? $asset->amc_vendor.' · to '.fmt_date($asset->amc_expiry_date) : ($asset->amc_expiry_date ? 'to '.fmt_date($asset->amc_expiry_date) : null)], ['Shift basis', $asset->shift_basis ? ucfirst($asset->shift_basis).' shift' : null]])) !!}
                             @if ($asset->description || $asset->notes)
                                 <div class="space-y-3 py-5 last:pb-0">

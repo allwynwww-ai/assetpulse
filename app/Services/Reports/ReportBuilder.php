@@ -29,6 +29,10 @@ class ReportBuilder
         'asset-movement' => ['Asset Movement', 'Additions, transfers between locations / cost centers, and disposals over a period.', 'arrows', 'Operations'],
         'maintenance-history' => ['Maintenance History', 'Work orders with type, downtime and labour / parts / external cost.', 'wrench', 'Operations'],
         'disposal-register' => ['Disposal Register', 'Assets sold, scrapped or written off with NBV and profit / loss on disposal.', 'trash', 'Operations'],
+        'it-depreciation' => ['Income-tax Depreciation – Form 3CD clause 32(a)', 'Block-wise depreciation allowable under the Income-tax Act: rate, opening WDV, additions (≥ / < 180 days), deductions, additional depreciation, closing WDV.', 'layers', 'Income tax'],
+        'it-additions' => ['IT Additions with Put-to-use Dates', 'Assets added to each IT block in the year with date put to use, days used and rate applied (3CD clause 32(a) detail).', 'calendar', 'Income tax'],
+        'it-asset-book' => ['Income-tax Asset Book', 'Per-asset tax WDV, depreciation and IT accumulated depreciation for the year.', 'list', 'Income tax'],
+        'deferred-tax' => ['Deferred Tax Summary', 'Companies Act book WDV vs income-tax WDV by block, timing difference and deferred tax liability / asset.', 'banknotes', 'Income tax'],
         'audit-trail' => ['Audit Trail', 'Who changed what and when – every create, update, post, finalise and reversal.', 'shield', 'Compliance'],
     ];
 
@@ -504,5 +508,102 @@ class ReportBuilder
             'pill' => Str::headline((string) $v),
             default => (string) $v,
         };
+    }
+
+    // ------------------------------------------------------------------ income tax (feature 7)
+
+    private function itYear(Request $r): array
+    {
+        $fy = ($r->filled('fy') ? FinancialYear::find($r->fy) : null)
+            ?? FinancialYear::where('end_date', '<', now()->toDateString())->orderByDesc('end_date')->first()
+            ?? $this->fy($r);
+        $filters = [['name' => 'fy', 'label' => 'Financial year', 'type' => 'select', 'options' => $this->fyOptions(), 'default' => $fy?->id]];
+        $r->merge(['fy' => $fy?->id]);
+        $calc = $fy ? app(\App\Services\IncomeTax\ItBookService::class)->calculate($fy) : ['years' => [], 'warnings' => []];
+
+        return [$fy, $filters, $calc['years'][$fy?->id] ?? ['blocks' => [], 'assets' => []], $calc['warnings']];
+    }
+
+    private static function pct($r): string
+    {
+        return rtrim(rtrim(number_format((float) $r, 2), '0'), '.').'%';
+    }
+
+    private function itDepreciation(Request $r): array
+    {
+        [$fy, $filters, $y, $warn] = $this->itYear($r);
+        $rows = [];
+        foreach ($y['blocks'] as $b) {
+            $rows[] = ['block' => $b['name'].' ('.$b['code'].')', 'rate' => self::pct($b['rate']), 'opening' => $b['opening_wdv'], 'adjust' => 0.0,
+                'add_full' => $b['additions_full'], 'add_half' => $b['additions_half'], 'deductions' => $b['sale_proceeds'],
+                'normal' => $b['normal_dep'], 'additional' => $b['additional_dep'], 'total' => $b['total_dep'], 'closing' => $b['closing_wdv'], 'stcg' => $b['stcg']];
+        }
+        $notes = array_merge($warn, [
+            'Depreciation allowable u/s 32(1)(ii) on written down value of each block of assets (s.2(11), s.43(6)); half the rate on additions put to use for less than 180 days in the year.',
+            'Additional depreciation u/s 32(1)(iia): 20% of the actual cost of new eligible plant & machinery (10% where put to use < 180 days; balance 10% allowed in the next year and shown as brought forward).',
+            'Deductions = moneys payable on assets of the block sold, discarded or destroyed during the year. Where these exceed the WDV, the excess is short-term capital gain u/s 50(1); where a block ceases, the balance is short-term capital loss u/s 50(2) (shown negative).',
+            'Adjustments for CENVAT / GST credit, change in exchange rate and subsidy (clause 32(a)(iii)) are nil unless entered in the asset cost. Put-to-use dates of additions: see "IT Additions with Put-to-use Dates".',
+        ]);
+
+        return ['filters' => $filters, 'applied' => $this->applied($filters, $r), 'rows' => $rows, 'notes' => $notes,
+            'title' => 'Depreciation allowable under the Income-tax Act – '.($fy?->name ?? '').' (Form 3CD clause 32(a))',
+            'groupHeaders' => [['', 4], ['Additions', 2], ['', 1], ['Depreciation allowable', 3], ['', 2]],
+            'columns' => [self::col('block', 'Description of block of assets'), self::col('rate', 'Rate'), self::col('opening', 'Opening WDV', 'money', true),
+                self::col('adjust', 'Adjustments (GST credit / forex / subsidy)', 'money', true), self::col('add_full', 'Put to use ≥ 180 days', 'money', true), self::col('add_half', 'Put to use < 180 days', 'money', true),
+                self::col('deductions', 'Deductions (sale proceeds)', 'money', true), self::col('normal', 'Normal', 'money', true), self::col('additional', 'Additional u/s 32(1)(iia)', 'money', true),
+                self::col('total', 'Total', 'money', true), self::col('closing', 'WDV at year end', 'money', true), self::col('stcg', 'STCG / (STCL) u/s 50', 'money', true)]];
+    }
+
+    private function itAdditions(Request $r): array
+    {
+        [$fy, $filters, $y, $warn] = $this->itYear($r);
+        $names = collect($y['blocks'])->map(fn ($b) => $b['name'].' @ '.self::pct($b['rate']));
+        $rows = collect($y['assets'])->filter(fn ($a) => $a['addition'] > 0)->sortBy([['it_block_id', 'asc'], ['put_to_use_date', 'asc']])->map(fn ($a) => [
+            'block' => $names[$a['it_block_id']] ?? '', 'code' => $a['asset_code'], 'name' => $a['name'], 'date' => fmt_date($a['put_to_use_date']),
+            'days' => $a['days'], 'basis' => $a['half_rate'] ? 'Half rate (< 180 days)' : 'Full rate', 'cost' => $a['addition'],
+            'eligible' => $a['eligible'] ? 'Yes' : 'No', 'additional' => $a['additional_dep'], 'cf' => $a['additional_carried_forward'],
+        ])->values()->all();
+
+        return ['filters' => $filters, 'applied' => $this->applied($filters, $r), 'rows' => $rows, 'notes' => $warn,
+            'title' => 'Additions to IT blocks – '.($fy?->name ?? '').' (dates put to use)',
+            'columns' => [self::col('block', 'Block'), self::col('code', 'Asset'), self::col('name', 'Description'), self::col('date', 'Put to use'), self::col('days', 'Days used'),
+                self::col('basis', 'Rate applied'), self::col('cost', 'Actual cost', 'money', true), self::col('eligible', 'Addl. dep. eligible'),
+                self::col('additional', 'Additional dep. this year', 'money', true), self::col('cf', 'Addl. dep. carried forward', 'money', true)]];
+    }
+
+    private function itAssetBook(Request $r): array
+    {
+        [$fy, $filters, $y, $warn] = $this->itYear($r);
+        $names = collect($y['blocks'])->map(fn ($b) => $b['code']);
+        $rows = collect($y['assets'])->sortBy('asset_code')->map(fn ($a) => ['code' => $a['asset_code'], 'name' => $a['name'], 'block' => $names[$a['it_block_id']] ?? '',
+            'opening' => $a['opening_wdv'], 'addition' => $a['addition'], 'sale' => $a['sale_proceeds'], 'normal' => $a['normal_dep'], 'additional' => $a['additional_dep'],
+            'closing' => $a['closing_wdv'], 'acc' => $a['accumulated_dep']])->values()->all();
+
+        return ['filters' => $filters, 'applied' => $this->applied($filters, $r), 'rows' => $rows,
+            'notes' => array_merge($warn, ['Per-asset figures allocate each block\'s normal depreciation to the assets remaining in the block (pro-rata to rate × WDV basis); block totals are the statutory figures. Sold assets close at nil.']),
+            'title' => 'Income-tax asset book – '.($fy?->name ?? ''),
+            'columns' => [self::col('code', 'Asset'), self::col('name', 'Description'), self::col('block', 'Block'), self::col('opening', 'Opening WDV', 'money', true),
+                self::col('addition', 'Addition', 'money', true), self::col('sale', 'Sale proceeds', 'money', true), self::col('normal', 'Normal dep.', 'money', true),
+                self::col('additional', 'Additional dep.', 'money', true), self::col('closing', 'Closing WDV', 'money', true), self::col('acc', 'IT accumulated dep.', 'money', true)]];
+    }
+
+    private function deferredTax(Request $r): array
+    {
+        [$fy, $filters] = $this->itYear($r);
+        $d = $fy ? app(\App\Services\IncomeTax\ItBookService::class)->deferredTax($fy) : ['rows' => [], 'rate' => 0, 'warnings' => [], 'unmapped_book' => 0];
+        $notes = array_merge($d['warnings'], [
+            'Timing difference = carrying amount under the Companies Act (cost less accumulated depreciation) less written down value under the Income-tax Act, by block. Tax rate '.rtrim(rtrim(number_format($d['rate'], 3), '0'), '.').'% (set on the Income-tax book page).',
+            'Positive = deferred tax liability (book WDV higher than tax WDV); negative = deferred tax asset. The year\'s charge / (credit) to profit and loss is the movement.',
+        ]);
+        if ($d['unmapped_book'] != 0) {
+            $notes[] = 'Book WDV of assets not mapped to an IT block ('.inr($d['unmapped_book']).') is excluded.';
+        }
+
+        return ['filters' => $filters, 'applied' => $this->applied($filters, $r), 'rows' => $d['rows'], 'notes' => $notes,
+            'title' => 'Deferred tax on property, plant & equipment – '.($fy?->name ?? ''),
+            'groupHeaders' => [['', 1], ['Opening', 4], ['Closing', 4], ['', 1]],
+            'columns' => [self::col('block', 'Block'), self::col('book_open', 'Book WDV', 'money', true), self::col('tax_open', 'Tax WDV', 'money', true), self::col('diff_open', 'Difference', 'money', true), self::col('dt_open', 'DTL / (DTA)', 'money', true),
+                self::col('book_close', 'Book WDV', 'money', true), self::col('tax_close', 'Tax WDV', 'money', true), self::col('diff_close', 'Difference', 'money', true), self::col('dt_close', 'DTL / (DTA)', 'money', true),
+                self::col('movement', 'P&L charge / (credit)', 'money', true)]];
     }
 }

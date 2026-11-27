@@ -34,6 +34,7 @@ class AssetCategoryRequest extends TenantFormRequest
             'gl_asset_account' => ['nullable', 'string', 'max:30'],
             'gl_accumulated_depreciation_account' => ['nullable', 'string', 'max:30'],
             'gl_depreciation_expense_account' => ['nullable', 'string', 'max:30'],
+            'it_block_id' => ['nullable', 'integer', $this->existsInCompany('it_blocks')],
         ];
     }
 

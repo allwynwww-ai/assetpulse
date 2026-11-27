@@ -148,4 +148,48 @@ class FeatureDemoSeeder extends Seeder
             $svc->issue(\App\Models\SparePart::where('part_code', 'HYD-SEAL-80')->first(), $loc('Chakan'), 4, now()->subDays(2)->toDateString(), $wo, 'Clamp cylinder reseal');
         }
     }
+    /** Feature 7: IT blocks (Appendix I rates), category mapping, tax WDV for taken-over assets, computed IT book. */
+    protected function seedItBook(Company $company): void
+    {
+        if (\App\Models\ItBlock::withTrashed()->exists()) {
+            return;
+        }
+        $blocks = [];
+        foreach ([
+            ['PM15', 'Plant & machinery (general)', 15, true, 'Appendix I, Part A, III(1)'],
+            ['CMP40', 'Computers including software', 40, false, 'Appendix I, Part A, III(5)'],
+            ['MV15', 'Motor cars & vehicles (not on hire)', 15, false, 'Appendix I, Part A, III(1)'],
+            ['FF10', 'Furniture & fittings incl. electrical fittings', 10, false, 'Appendix I, Part A, II'],
+            ['BLD10', 'Buildings (factory / non-residential)', 10, false, 'Appendix I, Part A, I(1)'],
+        ] as [$code, $name, $rate, $addl, $notes]) {
+            $blocks[$code] = \App\Models\ItBlock::create(['code' => $code, 'name' => $name, 'rate' => $rate, 'additional_eligible' => $addl, 'notes' => $notes]);
+        }
+        $map = ['IMM' => 'PM15', 'MLD' => 'PM15', 'AUX' => 'PM15', 'INS' => 'PM15', 'COMP' => 'CMP40', 'SRV' => 'CMP40', 'VEH' => 'MV15', 'FUR' => 'FF10', 'ELE' => 'FF10', 'BLD' => 'BLD10'];
+        foreach (\App\Models\AssetCategory::whereIn('code', array_keys($map))->get() as $c) {
+            $c->forceFill(['it_block_id' => $blocks[$map[$c->code]]->id])->saveQuietly();
+        }
+        // Taken-over assets: tax WDV at go-live ≈ cost × (1 − rate)^completed years (first year at half rate if put to use < 180 days)
+        $catBlock = \App\Models\AssetCategory::pluck('it_block_id', 'id');
+        $rates = \App\Models\ItBlock::pluck('rate', 'id');
+        foreach (\App\Models\Asset::whereNotNull('opening_balance_date')->where('original_cost', '>', 0)->get() as $a) {
+            $r = (float) ($rates[$catBlock[$a->asset_category_id] ?? 0] ?? 0) / 100;
+            if (! $r || ! $a->capitalization_date) {
+                continue;
+            }
+            $wdv = (float) $a->original_cost;
+            $fyStart = $a->capitalization_date->month >= 4 ? $a->capitalization_date->year : $a->capitalization_date->year - 1;
+            for ($y = $fyStart; $y < $a->opening_balance_date->copy()->addDay()->year - ($a->opening_balance_date->copy()->addDay()->month >= 4 ? 0 : 1); $y++) {
+                $half = $y === $fyStart && $a->capitalization_date->diffInDays(\Illuminate\Support\Carbon::create($y + 1, 3, 31)) + 1 < 180;
+                $wdv -= $wdv * ($half ? $r / 2 : $r);
+            }
+            $a->forceFill(['it_opening_wdv' => round($wdv, 2)])->saveQuietly();
+        }
+        // Second-hand moulding machine bought from another moulder: no additional depreciation
+        \App\Models\Asset::where('name', 'like', '%Two-shot%')->first()?->forceFill(['it_additional_eligible' => false])->saveQuietly();
+
+        $last = \App\Models\FinancialYear::where('end_date', '<', now()->toDateString())->orderByDesc('end_date')->first();
+        if ($last) {
+            app(\App\Services\IncomeTax\ItBookService::class)->compute($last);
+        }
+    }
 }

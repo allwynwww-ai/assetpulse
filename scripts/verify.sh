@@ -335,6 +335,22 @@ V=$(login auditor@precisionpolymers.in)
 expect $V POST /spare-parts/$SP/receive 403 --data-urlencode "location_id=$LOC" --data-urlencode "quantity=1" --data-urlencode "unit_cost=1" --data-urlencode "movement_date=$(date +%F)"
 A=$(login admin@acme.test)
 expect $A GET /spare-parts/$SP 404
+echo "== Feature: income-tax block book"
+J=$(login admin@precisionpolymers.in)
+FY=$(sql "select id from financial_years where company_id=1 and name='FY 2025-26'")
+expect $J GET "/it-book?fy=$FY" 200; body_has "Block-wise computation"; body_has "Deferred tax"
+eq "IT book saved for PPPL" "$( [ "$(sql "select count(*) from it_block_years where company_id=1")" -gt 0 ] && echo yes)" yes
+eq "PM15 FY24-25 normal dep = 15% x (open+full adds) + 7.5% x half adds" "$(php -r '$r=explode("\t", $argv[1]); echo abs(round(($r[0]+$r[1])*0.15+$r[2]*0.075,2)-$r[3])<0.02?"ok":"bad";' "$(sql "select y.opening_wdv, y.additions_full, y.additions_half, y.normal_dep from it_block_years y join it_blocks b on b.id=y.it_block_id join financial_years f on f.id=y.financial_year_id where y.company_id=1 and b.code='PM15' and f.name='FY 2024-25'")")" ok
+eq "Companies Act book untouched by IT compute" "$(sql "select count(*) from assets a where company_id=1 and abs(a.accumulated_depreciation - a.opening_accumulated_depreciation - (select coalesce(sum(depreciation_amount),0) from depreciation_entries e where e.asset_id=a.id and e.deleted_at is null)) > 0.01")" 0
+expect $J POST /it-book/compute 302 --data-urlencode "fy=$FY"
+for R in it-depreciation it-additions it-asset-book deferred-tax; do export_check $J "$R" xlsx $XLSX PK; done
+export_check $J it-depreciation pdf application/pdf %PDF
+expect $J GET /admin/it-blocks 200; body_has "PM15"
+V=$(login auditor@precisionpolymers.in)
+expect $V GET /it-book 200
+expect $V POST /it-book/compute 403 --data-urlencode "fy=$FY"
+A=$(login admin@acme.test)
+expect $A GET /it-book 200; body_lacks "PM15"
 # __FEATURE_CHECKS__
 
 echo; echo "PASSED: $PASS  FAILED: $FAIL"

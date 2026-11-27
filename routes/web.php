@@ -5,6 +5,7 @@ use App\Http\Controllers\AssetController;
 use App\Http\Controllers\AssetImportController;
 use App\Http\Controllers\AlertController;
 use App\Http\Controllers\ApprovalController;
+use App\Http\Controllers\ItBookController;
 use App\Http\Controllers\JournalExportController;
 use App\Http\Controllers\SparePartController;
 use App\Http\Controllers\CronController;
@@ -97,6 +98,7 @@ Route::middleware('auth')->group(function () {
                 'asset-statuses' => Admin\AssetStatusController::class,
                 'financial-years' => Admin\FinancialYearController::class,
                 'depreciation-run-parameters' => Admin\DepreciationRunParameterController::class,
+                'it-blocks' => Admin\ItBlockController::class,
             ];
 
             foreach ($masters as $uri => $controller) {
@@ -222,6 +224,11 @@ Route::middleware('auth')->group(function () {
             }
         });
         Route::get('spare-parts/{sparePart}', [SparePartController::class, 'show'])->name('spare-parts.show');
+
+        // Income-tax block-of-assets book (view: all roles; compute: admins / asset managers; tax rate: admin)
+        Route::get('it-book', [ItBookController::class, 'index'])->name('it-book.index');
+        Route::post('it-book/compute', [ItBookController::class, 'compute'])->middleware('role:company_admin,asset_manager')->name('it-book.compute');
+        Route::put('it-book/settings', [ItBookController::class, 'settings'])->middleware('role:company_admin')->name('it-book.settings');
 
         // Journal export to Tally / CSV (accounts users)
         Route::middleware('role:company_admin,asset_manager')->group(function () {

@@ -13,7 +13,7 @@
     ];
     $config = [
         ['admin.depreciation-methods', 'calculator', 'Depreciation methods'], ['admin.asset-statuses', 'flag', 'Asset statuses'],
-        ['admin.financial-years', 'calendar', 'Financial years'], ['admin.depreciation-run-parameters', 'adjust', 'Run parameters'],
+        ['admin.financial-years', 'calendar', 'Financial years'], ['admin.depreciation-run-parameters', 'adjust', 'Run parameters'], ['admin.it-blocks', 'layers', 'Income-tax blocks'],
         ['admin.users', 'users', 'Users & roles'], ['admin.audit-logs', 'shield', 'Audit log'],
     ];
     if ($u->role === \App\Enums\Role::CompanyAdmin) {
@@ -51,6 +51,7 @@
             <div class="nav-section">Accounting</div>
             <a href="{{ route('depreciation.index') }}" class="{{ $link('depreciation.*') }}" title="Depreciation runs"><x-icon name="calculator"/> <span class="nav-label">Depreciation runs</span>{!! $badge($shell['postedRuns'], 'b', 'Posted, not finalised') !!}</a>
             <a href="{{ route('disposals.index') }}" class="{{ $link('disposals.*') }}" title="Disposals"><x-icon name="archive"/> <span class="nav-label">Disposals</span></a>
+            <a href="{{ route('it-book.index') }}" class="{{ $link('it-book.*') }}" title="Income-tax book"><x-icon name="layers"/> <span class="nav-label">Income-tax book</span></a>
             @can('manage-assets')
                 <a href="{{ route('journal.index') }}" class="{{ $link('journal.*') }}" title="Journal export"><x-icon name="download"/> <span class="nav-label">Journal export</span></a>
             @endcan

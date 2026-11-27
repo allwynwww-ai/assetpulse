@@ -395,6 +395,7 @@ class AssetController extends Controller
         if ($forForm) {
             $data['methods'] = DepreciationMethod::orderBy('code')->get()->mapWithKeys(fn ($m) => [$m->id => $m->label])->all();
             $data['methodCodes'] = DepreciationMethod::pluck('code', 'id')->all();
+            $data['itBlocks'] = \App\Models\ItBlock::orderBy('code')->get()->mapWithKeys(fn ($b) => [$b->id => $b->label()])->all();
             $data['parents'] = Asset::query()->when($asset?->exists, fn ($q) => $q->whereKeyNot($asset->id))
                 ->orderBy('asset_code')->limit(500)->get(['id', 'asset_code', 'name'])
                 ->mapWithKeys(fn ($a) => [$a->id => "{$a->asset_code} – {$a->name}"])->all();

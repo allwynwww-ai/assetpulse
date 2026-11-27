@@ -50,4 +50,5 @@ class AssetCategory extends TenantModel
 
         return round((1 - pow($r, 1 / $lifeYears)) * 100, 4);
     }
+    public function itBlock(): \Illuminate\Database\Eloquent\Relations\BelongsTo { return $this->belongsTo(ItBlock::class)->withTrashed(); }
 }
