@@ -51,6 +51,9 @@
             <div class="nav-section">Accounting</div>
             <a href="{{ route('depreciation.index') }}" class="{{ $link('depreciation.*') }}" title="Depreciation runs"><x-icon name="calculator"/> <span class="nav-label">Depreciation runs</span>{!! $badge($shell['postedRuns'], 'b', 'Posted, not finalised') !!}</a>
             <a href="{{ route('disposals.index') }}" class="{{ $link('disposals.*') }}" title="Disposals"><x-icon name="archive"/> <span class="nav-label">Disposals</span></a>
+            @can('manage-assets')
+                <a href="{{ route('journal.index') }}" class="{{ $link('journal.*') }}" title="Journal export"><x-icon name="download"/> <span class="nav-label">Journal export</span></a>
+            @endcan
 
             <div class="nav-section">Operations</div>
             <a href="{{ route('approvals.index') }}" class="{{ $link('approvals.*') }}" title="Approvals"><x-icon name="check-circle"/> <span class="nav-label">Approvals</span>{!! $badge($shell['approvals'] ?? 0, 'a', 'Waiting for your approval') !!}</a>

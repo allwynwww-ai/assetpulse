@@ -21,12 +21,12 @@ class Company extends Model
         'code', 'name', 'legal_name', 'cin', 'gstin', 'pan', 'email', 'phone',
         'address_line1', 'address_line2', 'city', 'state', 'country', 'pincode',
         'currency', 'fy_start_month', 'depreciation_basis', 'asset_code_separator',
-        'asset_code_padding', 'logo_path', 'is_active',
+        'asset_code_padding', 'logo_path', 'is_active', 'tally_settings',
     ];
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean', 'fy_start_month' => 'integer', 'asset_code_padding' => 'integer'];
+        return ['tally_settings' => 'array', 'is_active' => 'boolean', 'fy_start_month' => 'integer', 'asset_code_padding' => 'integer'];
     }
 
     public function users(): HasMany { return $this->hasMany(User::class); }

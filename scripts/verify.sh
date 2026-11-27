@@ -304,6 +304,18 @@ expect $V GET /approvals 200
 expect $V POST /approvals/$APR/approve 403
 A=$(login admin@acme.test)
 expect $A GET /approvals/$APR 404
+echo "== Feature: Tally journal export"
+J=$(login admin@precisionpolymers.in)
+expect $J GET "/journal-export?from=2024-04-01&to=2026-11-30" 200; body_has "All vouchers balance"; body_has "Loss on Sale of Fixed Assets"
+expect $J GET /journal-export/ledgers 200
+RUN=$(sql "select id from depreciation_runs where company_id=1 and status in ('posted','finalized') and run_type='periodic' order by period_end desc limit 1")
+expect $J GET /depreciation/runs/$RUN/journal.xml 200
+eq "run XML is a balanced Tally journal" "$(php -r '$x=simplexml_load_file($argv[1]); $s=0; foreach ($x->xpath("//ALLLEDGERENTRIES.LIST/AMOUNT") as $a) $s+=(float)$a; echo ((string)$x->HEADER->TALLYREQUEST)."/".count($x->xpath("//VOUCHER"))."/".(abs($s)<0.01?"bal":"unbal");' "$tmp/body")" "Import Data/1/bal"
+expect $J GET "/journal-export/download/csv?from=2024-04-01&to=2026-11-30" 200; body_has "Voucher type"
+V=$(login auditor@precisionpolymers.in)
+expect $V GET /journal-export 403
+A=$(login admin@acme.test)
+expect $A GET /depreciation/runs/$RUN/journal.xml 404
 # __FEATURE_CHECKS__
 
 echo; echo "PASSED: $PASS  FAILED: $FAIL"

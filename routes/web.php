@@ -5,6 +5,7 @@ use App\Http\Controllers\AssetController;
 use App\Http\Controllers\AssetImportController;
 use App\Http\Controllers\AlertController;
 use App\Http\Controllers\ApprovalController;
+use App\Http\Controllers\JournalExportController;
 use App\Http\Controllers\CronController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepreciationRunController;
@@ -205,6 +206,17 @@ Route::middleware('auth')->group(function () {
             Route::post('approvals/{approval}/approve', [ApprovalController::class, 'approve'])->whereNumber('approval')->name('approvals.approve');
             Route::post('approvals/{approval}/reject', [ApprovalController::class, 'reject'])->whereNumber('approval')->name('approvals.reject');
             Route::post('approvals/{approval}/cancel', [ApprovalController::class, 'cancel'])->whereNumber('approval')->name('approvals.cancel');
+        });
+
+        // Journal export to Tally / CSV (accounts users)
+        Route::middleware('role:company_admin,asset_manager')->group(function () {
+            Route::get('journal-export', [JournalExportController::class, 'index'])->name('journal.index');
+            Route::get('journal-export/download/{format}', [JournalExportController::class, 'download'])->where('format', 'xml|csv')->name('journal.download');
+            Route::get('depreciation/runs/{run}/journal.{format}', [JournalExportController::class, 'run'])->where('format', 'xml|csv')->name('journal.run');
+        });
+        Route::middleware('role:company_admin')->group(function () {
+            Route::get('journal-export/ledgers', [JournalExportController::class, 'ledgers'])->name('journal.ledgers');
+            Route::put('journal-export/ledgers', [JournalExportController::class, 'saveLedgers'])->name('journal.ledgers.save');
         });
 
         // Reports (all roles) – ?export=xlsx|pdf

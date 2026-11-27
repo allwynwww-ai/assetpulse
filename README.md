@@ -160,6 +160,25 @@ Auto work orders are marked **AUTO · PM** in the list (filter with `?auto=1`). 
 
 It also has a second approver, `plant@precisionpolymers.in` (Plant Head, Asset Manager), and three pending requests raised by Sneha Patil.
 
+## Journal export (Tally XML / CSV)
+
+**Accounting → Journal export** (Company Admin and Asset Manager) builds double-entry journals for a date range:
+- **Depreciation:** one voucher for each posted or finalised run, dated the period end. It debits the depreciation expense ledger and credits accumulated depreciation, summed by category.
+- **Disposals:** completed disposals. The voucher debits accumulated depreciation, sale proceeds receivable and any loss on sale. It credits the asset ledger at gross block, disposal expenses payable and any profit on sale.
+- **Capitalisation:** new assets, dated the capitalisation date. The voucher debits the asset ledger and credits the vendor's ledger (or Capital Creditors). Opening-balance takeover assets are not re-journalised.
+
+**Preview and download:**
+- The preview shows each voucher, a debit-equals-credit check, and the list of ledgers used.
+- Download as **Tally XML** (TallyPrime `ENVELOPE / IMPORTDATA / VOUCHER`, voucher type *Journal*) or as **CSV** (date, voucher type, number, source, ledger, debit, credit, narration).
+- Each depreciation run page also has *Tally XML* and *Journal CSV* buttons.
+- Every download is written to the audit trail.
+
+**Ledger names:**
+- Set them under **Journal export → Ledger mapping** (Company Admin): company defaults, plus asset, accumulated depreciation and expense ledgers for each category.
+- A blank field falls back to the category's GL code, and then to the default name.
+- The names must exactly match the ledgers in Tally. Create them in Tally first, then import via **Gateway of Tally → Import → Transactions**.
+- Importing the same file twice creates duplicate vouchers, so export each period once.
+
 ## Logins (password for all: `password`)
 
 - plant@precisionpolymers.in: Plant Head (Asset Manager). This is the demo second approver.

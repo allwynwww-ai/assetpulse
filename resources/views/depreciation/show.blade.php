@@ -6,6 +6,10 @@
     <x-slot name="header">
         <x-page-header :title="'Depreciation · '.$run->period_label" icon="calculator" :crumbs="['Depreciation' => route('depreciation.index'), $run->run_number => null]">
             <a href="{{ route('reports.show', ['depreciation-detail', 'run' => $run->id, 'export' => 'xlsx']) }}" class="btn-secondary"><x-icon name="download" class="h-4 w-4"/> Excel</a>
+            @if ($canRun && in_array($run->status, ['posted', 'finalized']))
+                <a href="{{ route('journal.run', [$run, 'xml']) }}" class="btn-secondary" title="Journal voucher for TallyPrime import"><x-icon name="download" class="h-4 w-4"/> Tally XML</a>
+                <a href="{{ route('journal.run', [$run, 'csv']) }}" class="btn-secondary" title="Journal voucher as CSV"><x-icon name="download" class="h-4 w-4"/> Journal CSV</a>
+            @endif
             @if ($canRun && $canReverse)
                 <div x-data="{ open: false }">
                     <button type="button" @click="open = true" class="btn-secondary text-rose-600"><x-icon name="restore" class="h-4 w-4"/> Reverse</button>

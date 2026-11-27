@@ -93,4 +93,27 @@ class FeatureDemoSeeder extends Seeder
             $this->command?->warn('Demo approval requests skipped: '.$e->getMessage());
         }
     }
+    /** Feature 5: Tally ledger names for the demo company (category GL codes stay as the fallback). */
+    protected function seedTallyLedgers(Company $company): void
+    {
+        if (! empty($company->fresh()->tally_settings)) {
+            return;
+        }
+        $names = [
+            'IMM' => 'Plant & Machinery - Moulding Machines', 'MLD' => 'Moulds & Dies', 'AUX' => 'Plant & Machinery - Auxiliaries',
+            'COMP' => 'Computers', 'SRV' => 'Servers & Networks', 'VEH' => 'Vehicles', 'FUR' => 'Furniture & Fixtures',
+            'ELE' => 'Electrical Installations', 'BLD' => 'Factory Building', 'INS' => 'Tools, Gauges & Instruments',
+        ];
+        $cats = [];
+        foreach (\App\Models\AssetCategory::whereIn('code', array_keys($names))->get() as $c) {
+            $cats[$c->id] = ['asset' => $names[$c->code], 'accumulated' => 'Acc Dep - '.$names[$c->code], 'expense' => 'Depreciation'];
+        }
+        $company->forceFill(['tally_settings' => [
+            'voucher_type' => 'Journal', 'depreciation_expense' => 'Depreciation', 'accumulated_depreciation' => 'Accumulated Depreciation',
+            'fixed_assets' => 'Fixed Assets', 'capital_creditors' => 'Capital Creditors', 'use_vendor_ledgers' => true,
+            'sale_proceeds' => 'Fixed Asset Sale Receivable', 'disposal_expenses' => 'Disposal Expenses Payable',
+            'profit_on_sale' => 'Profit on Sale of Fixed Assets', 'loss_on_sale' => 'Loss on Sale of Fixed Assets',
+            'categories' => $cats,
+        ]])->saveQuietly();
+    }
 }
