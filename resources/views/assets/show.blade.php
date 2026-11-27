@@ -31,6 +31,12 @@
         <a href="{{ route('assets.index') }}" class="hover:text-ink">Register</a> <x-icon name="chev-right" class="h-3.5 w-3.5"/>
         <span class="font-mono text-ink2">{{ $asset->asset_code }}</span>
     </nav>
+    @php $pendingApproval = \App\Services\ApprovalService::pendingFor($asset); @endphp
+    @if ($pendingApproval)
+        <a href="{{ route('approvals.show', $pendingApproval) }}" class="mb-3 flex items-center gap-2 rounded-xl border border-violet-200 bg-violet-50/70 px-4 py-2.5 text-[13px] text-violet-800 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-300">
+            <x-icon name="clock" class="h-4 w-4 shrink-0"/> <span><b>{{ $pendingApproval->action_label }} pending approval</b> ({{ $pendingApproval->request_number }}) – no other transfer or disposal can be raised until it is decided.</span>
+        </a>
+    @endif
     <a href="{{ route('assets.index') }}" class="mb-3 inline-flex items-center gap-1 text-[13px] font-medium text-ink3 lg:hidden"><x-icon name="chev-left" class="h-4 w-4"/> Assets</a>
     <div class="flex flex-col gap-4 lg:mt-3 lg:flex-row lg:items-start lg:justify-between lg:gap-6">
         <div class="flex min-w-0 items-start gap-3 lg:items-center lg:gap-4">

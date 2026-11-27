@@ -15,7 +15,9 @@ class AlertController extends Controller
 {
     public function index(Request $request, AlertCollector $collector)
     {
-        $items = $collector->all();
+        $me = $request->user();
+        $items = $collector->all()->filter(fn ($i) => (empty($i['user_ids']) || in_array($me->id, $i['user_ids'], true))
+            && (empty($i['roles']) || in_array($me->role->value, $i['roles'], true)))->values();
         $cat = $request->query('category');
         $counts = $items->countBy('category');
         if ($cat) {

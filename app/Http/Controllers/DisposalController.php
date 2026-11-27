@@ -75,6 +75,16 @@ class DisposalController extends Controller
             'confirm' => ['accepted'],
         ], ['buyer_gstin.regex' => 'Enter a valid 15-character GSTIN.', 'confirm.accepted' => 'Please confirm – disposal is final and makes the asset read-only.', 'sale_value.gt' => 'A sale needs a sale value above zero.']);
         $asset = Asset::findOrFail($data['asset_id']);
+        $approvals = app(\App\Services\ApprovalService::class);
+        $nbv = (float) $this->svc->preview($asset, $data['disposal_date'])['nbv'];
+        if ($approvals->levels('disposal', $nbv)) {
+            $this->svc->check($asset, $data);
+            $label = AssetDisposal::TYPES[$data['disposal_type']] ?? $data['disposal_type'];
+            $req = $approvals->submit('disposal', $nbv, collect($data)->except('confirm')->all(),
+                "{$label} of {$asset->asset_code} – {$asset->name} on ".fmt_date($data['disposal_date']).' · NBV '.inr($nbv).(($data['sale_value'] ?? 0) > 0 ? ' · sale value '.inr((float) $data['sale_value']).($data['buyer_name'] ?? null ? ' to '.$data['buyer_name'] : '') : '').'. Reason: '.$data['reason'], $asset);
+
+            return redirect()->route('approvals.show', $req)->with('success', "Disposal of {$asset->asset_code} sent for approval ({$req->request_number}). Nothing changes until it is approved.");
+        }
         $d = $this->svc->dispose($asset, $data);
         $pl = (float) $d->profit_loss;
 

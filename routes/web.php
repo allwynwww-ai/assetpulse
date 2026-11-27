@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin;
 use App\Http\Controllers\AssetController;
 use App\Http\Controllers\AssetImportController;
 use App\Http\Controllers\AlertController;
+use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\CronController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepreciationRunController;
@@ -192,6 +193,19 @@ Route::middleware('auth')->group(function () {
         Route::get('alerts', [AlertController::class, 'index'])->name('alerts.index');
         Route::post('alerts/test', [AlertController::class, 'test'])->name('alerts.test');
         Route::post('alerts/run', [AlertController::class, 'run'])->middleware('role:company_admin')->name('alerts.run');
+
+        // Approvals (maker-checker): everyone sees the inbox; decisions are checked in ApprovalService
+        Route::get('approvals', [ApprovalController::class, 'index'])->name('approvals.index');
+        Route::middleware('role:company_admin')->group(function () {
+            Route::get('approvals/rules', [ApprovalController::class, 'rules'])->name('approvals.rules');
+            Route::put('approvals/rules', [ApprovalController::class, 'saveRules'])->name('approvals.rules.save');
+        });
+        Route::get('approvals/{approval}', [ApprovalController::class, 'show'])->whereNumber('approval')->name('approvals.show');
+        Route::middleware('role:company_admin,asset_manager')->group(function () {
+            Route::post('approvals/{approval}/approve', [ApprovalController::class, 'approve'])->whereNumber('approval')->name('approvals.approve');
+            Route::post('approvals/{approval}/reject', [ApprovalController::class, 'reject'])->whereNumber('approval')->name('approvals.reject');
+            Route::post('approvals/{approval}/cancel', [ApprovalController::class, 'cancel'])->whereNumber('approval')->name('approvals.cancel');
+        });
 
         // Reports (all roles) – ?export=xlsx|pdf
         Route::get('reports', [ReportController::class, 'index'])->name('reports.index');

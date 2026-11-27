@@ -70,7 +70,11 @@ class TransferController extends Controller
             'remarks' => ['nullable', 'string', 'max:1000'],
         ], [], ['to_location_id' => 'destination location', 'to_department_id' => 'department', 'to_cost_center_id' => 'cost center']);
         $asset = Asset::findOrFail($data['asset_id']);
-        $t = $service->transfer($asset, $data + ['affects_depreciation' => $request->boolean('affects_depreciation')]);
+        $payload = $data + ['affects_depreciation' => $request->boolean('affects_depreciation')];
+        if ($req = $this->submitIfNeeded($asset, $payload, $service)) {
+            return redirect()->route('approvals.show', $req)->with('success', "Transfer of {$asset->asset_code} sent for approval ({$req->request_number}). The asset moves once it is approved.");
+        }
+        $t = $service->transfer($asset, $payload);
 
         return redirect()->route('assets.show', $asset)->with('success', "Transfer {$t->transfer_number} recorded – {$asset->asset_code} moved to {$t->toLocation?->name}.");
     }
@@ -94,10 +98,16 @@ class TransferController extends Controller
         $assets = Asset::with('status')->whereIn('id', $data['asset_ids'])->orderBy('asset_code')->get();
         $payload = collect($data)->except('asset_ids')->all() + ['affects_depreciation' => $request->boolean('affects_depreciation')];
 
-        $done = DB::transaction(function () use ($assets, $service, $payload) {
+        $pending = [];
+        $done = DB::transaction(function () use ($assets, $service, $payload, &$pending) {
             $out = [];
             foreach ($assets as $asset) {
                 try {
+                    if ($req = $this->submitIfNeeded($asset, $payload, $service)) {
+                        $pending[] = $req;
+
+                        continue;
+                    }
                     $out[] = $service->transfer($asset, $payload);
                 } catch (ValidationException $e) {
                     $msgs = collect($e->errors())->flatten()->map(fn ($m) => "{$asset->asset_code}: {$m}")->all();
@@ -108,9 +118,27 @@ class TransferController extends Controller
             return $out;
         });
 
+        if (! $done) {
+            return redirect()->route('approvals.index', ['tab' => 'mine'])->with('success', count($pending).' transfer '.str('request')->plural(count($pending)).' sent for approval ('.collect($pending)->pluck('request_number')->implode(', ').').');
+        }
         $to = $done[0]->toLocation?->name;
+        $extra = $pending ? ' '.count($pending).' more sent for approval ('.collect($pending)->pluck('request_number')->implode(', ').').' : '';
 
-        return redirect()->route('transfers.index')->with('success', count($done).' assets transferred'.($to ? " to {$to}" : '').' ('.$done[0]->transfer_number.' – '.end($done)->transfer_number.').');
+        return redirect()->route('transfers.index')->with('success', count($done).' assets transferred'.($to ? " to {$to}" : '').' ('.$done[0]->transfer_number.' – '.end($done)->transfer_number.').'.$extra);
+    }
+
+    /** Above the approval threshold (asset NBV) the transfer becomes a pending request instead. */
+    private function submitIfNeeded(Asset $asset, array $payload, TransferService $service): ?\App\Models\ApprovalRequest
+    {
+        $approvals = app(\App\Services\ApprovalService::class);
+        $nbv = (float) $asset->current_book_value;
+        if (! $approvals->levels('transfer', $nbv)) {
+            return null;
+        }
+        [, $to] = $service->check($asset, $payload);
+        $toLoc = Location::find($to['location_id'])?->name;
+
+        return $approvals->submit('transfer', $nbv, $payload, "Transfer {$asset->asset_code} – {$asset->name}: ".($asset->location?->name ?? '—').' → '.($toLoc ?? '—').' on '.fmt_date($payload['transfer_date']).'. Reason: '.$payload['reason'], $asset);
     }
 
     public function show(AssetTransfer $transfer)

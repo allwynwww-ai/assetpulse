@@ -23,6 +23,19 @@ class AppServiceProvider extends ServiceProvider
     {
         // Daily jobs and alert sources contributed by modules (see App\Services\Alerts\DailyJobs)
         \App\Services\Alerts\DailyJobs::register('pm_work_orders', fn ($today) => app(\App\Services\PmWorkOrderGenerator::class)->run($today));
+        // Pending approvals: a daily reminder to everyone who can decide them (not de-duplicated)
+        \App\Services\Alerts\AlertCollector::register('approvals', function ($today) {
+            $svc = app(\App\Services\ApprovalService::class);
+
+            return \App\Models\ApprovalRequest::with('steps')->where('status', 'pending')->orderBy('created_at')->get()->map(function ($r) use ($svc) {
+                $users = \App\Models\User::where('company_id', $r->company_id)->get()->filter(fn ($u) => $svc->canDecide($u, $r))->pluck('id')->all();
+
+                return ['key' => 'approval:'.$r->id.':'.$r->current_level, 'dedupe' => false, 'category' => 'approvals', 'tone' => 'violet', 'icon' => 'check-circle',
+                    'title' => 'Waiting for your approval: '.$r->request_number.' – '.$r->action_label,
+                    'detail' => \Illuminate\Support\Str::limit($r->summary, 140).' · '.inr((float) $r->amount),
+                    'date' => $r->created_at->toDateString(), 'days' => 0, 'url' => route('approvals.show', $r), 'roles' => null, 'user_ids' => $users ?: [0]];
+            })->all();
+        });
         \App\Services\Alerts\AlertCollector::register('auto_work_orders', fn ($today) => \App\Models\WorkOrder::with('asset:id,asset_code,name')
             ->where('auto_generated', true)->where('created_at', '>=', $today->copy()->subDay())->whereIn('status', ['open', 'in_progress', 'on_hold'])->get()
             ->map(fn ($wo) => ['key' => 'woauto:'.$wo->id, 'category' => 'pm', 'tone' => 'brand', 'icon' => 'wrench',

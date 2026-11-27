@@ -131,7 +131,38 @@ Each PM schedule has **Raise work orders automatically** (on by default) and **R
 
 Auto work orders are marked **AUTO · PM** in the list (filter with `?auto=1`). They also appear in the PM email digest.
 
+## Approval workflows (maker-checker)
+
+**Approvals → Approval rules** (company admin) has one rule each for **asset additions** (amount = cost), **transfers** (amount = NBV) and **disposals** (amount = NBV at the disposal date). Each rule has:
+- an on/off switch
+- a "from amount" threshold
+- a level-1 approver role
+- an optional level-2 role, with its own threshold
+
+**How a request works:**
+- **Raising it:** at or above the threshold, the form creates a *pending* request, numbered `APR/2627/0001`, and nothing changes in the register. The approvers are emailed straight away, the request shows in their **Approvals → Waiting for me** inbox and the bell, and it appears in the daily digest until it is decided.
+- **Applying it:** on final approval, the action is applied in one transaction with the same checks as a direct posting (period lock, dates, disposed asset). The maker is recorded as requester or creator, and the approver as approver.
+- **Rejecting it:** this needs a comment. Both outcomes are emailed to the maker.
+
+**Rules that keep the control intact:**
+- The maker can never approve their own request.
+- One person cannot approve both levels.
+- A level's role is a minimum: a Company Admin may approve an Asset Manager level.
+- A request that nobody could approve is refused when it is raised.
+- An approver who is the only person able to approve level 2 is not allowed to take level 1.
+- While a transfer or disposal is pending, no other transfer or disposal can be raised for that asset. The asset page shows a banner.
+- The maker or a company admin can cancel a pending request.
+
+**Demo setup:** Precision Polymers has these rules:
+- additions of ₹10 lakh or more need an Asset Manager, plus a Company Admin from ₹50 lakh
+- transfers of ₹50 lakh NBV or more need an Asset Manager
+- disposals of ₹1 lakh NBV or more need an Asset Manager, plus a Company Admin from ₹10 lakh
+
+It also has a second approver, `plant@precisionpolymers.in` (Plant Head, Asset Manager), and three pending requests raised by Sneha Patil.
+
 ## Logins (password for all: `password`)
+
+- plant@precisionpolymers.in: Plant Head (Asset Manager). This is the demo second approver.
 
 | Role | Email | Company |
 |---|---|---|

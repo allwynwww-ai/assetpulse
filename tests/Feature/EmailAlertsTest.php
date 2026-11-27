@@ -33,6 +33,9 @@ class EmailAlertsTest extends TestCase
         PmSchedule::withoutGlobalScope(CompanyScope::class)->update(['next_due_date' => now()->addYear()->toDateString(), 'auto_create_wo' => false]);
         AlertLog::withoutGlobalScope(CompanyScope::class)->delete();
         JobRun::query()->delete();
+        // Seeded maker-checker demo requests/rules are covered by ApprovalWorkflowTest
+        \App\Models\ApprovalRequest::withoutGlobalScope(CompanyScope::class)->delete();
+        \App\Models\ApprovalRule::withoutGlobalScope(CompanyScope::class)->update(['is_active' => false]);
     }
 
     private function asset(): Asset

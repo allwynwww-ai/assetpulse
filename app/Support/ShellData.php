@@ -20,7 +20,7 @@ final class ShellData
     public static function get(): array
     {
         if (Tenant::id() === null) {
-            return ['assets' => 0, 'postedRuns' => 0, 'pmDue' => 0, 'pmOverdue' => 0, 'openWo' => 0, 'breakdowns' => 0, 'fy' => null, 'alerts' => [], 'expiring' => 0];
+            return ['assets' => 0, 'postedRuns' => 0, 'pmDue' => 0, 'pmOverdue' => 0, 'openWo' => 0, 'breakdowns' => 0, 'fy' => null, 'alerts' => [], 'expiring' => 0, 'approvals' => 0];
         }
         $attrs = request()->attributes;
         $cached = $attrs->get('ap.shell');
@@ -52,6 +52,14 @@ final class ShellData
                     : $n.' depreciation runs awaiting finalisation',
                 'sub' => $n === 1 ? 'Posted run – review and finalise' : 'Periods '.$postedRuns->pluck('period_label')->implode(', '),
                 'url' => $n === 1 ? route('depreciation.show', $postedRuns->first()) : route('depreciation.index', ['status' => 'posted'])];
+        }
+        // Maker-checker requests this user can decide now
+        $approvalsWaiting = auth()->user() ? app(\App\Services\ApprovalService::class)->inboxFor(auth()->user())->count() : 0;
+        if ($approvalsWaiting) {
+            $alerts[] = ['tone' => 'violet', 'icon' => 'check-circle', 'count' => $approvalsWaiting,
+                'title' => $approvalsWaiting.' '.Str::plural('approval', $approvalsWaiting).' waiting for you',
+                'sub' => 'Asset additions, transfers or disposals to approve or reject',
+                'url' => route('approvals.index', ['tab' => 'inbox'])];
         }
         // Warranty / insurance / AMC expiring within 30 days (or expired in the last 30) – full list on the Alerts page
         $closed = array_filter([AssetStatus::idFor(AssetStatus::DISPOSED), AssetStatus::idFor(AssetStatus::SCRAPPED)]);
@@ -90,6 +98,7 @@ final class ShellData
             'fy' => FinancialYear::current(),
             'alerts' => $alerts,
             'expiring' => $expiring,
+            'approvals' => $approvalsWaiting,
         ];
         $attrs->set('ap.shell', $data);
 

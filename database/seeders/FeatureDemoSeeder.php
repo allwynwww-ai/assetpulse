@@ -42,4 +42,55 @@ class FeatureDemoSeeder extends Seeder
                 'amc_expiry_date' => now()->addDays([45, 6, 200][$i] ?? 120)->toDateString()])->saveQuietly();
         }
     }
+
+    /** Feature 4: approval rules, a plant head (second approver) and three pending requests raised by the asset manager. */
+    protected function seedApprovals(Company $company): void
+    {
+        $plantHead = \App\Models\User::withTrashed()->where('email', 'plant@precisionpolymers.in')->first();
+        if (! $plantHead) {
+            $plantHead = \App\Models\User::create(['company_id' => $company->id, 'role' => \App\Enums\Role::AssetManager->value, 'name' => 'Vikram Jadhav',
+                'email' => 'plant@precisionpolymers.in', 'password' => \Illuminate\Support\Facades\Hash::make('password'), 'designation' => 'Plant Head – Chakan']);
+            $plantHead->forceFill(['email_verified_at' => now()])->save();
+        }
+        if (! \App\Models\ApprovalRule::exists()) {
+            \App\Models\ApprovalRule::create(['action' => 'asset_addition', 'is_active' => true, 'min_amount' => 1000000, 'level1_role' => 'asset_manager', 'level2_role' => 'company_admin', 'level2_min_amount' => 5000000]);
+            \App\Models\ApprovalRule::create(['action' => 'transfer', 'is_active' => true, 'min_amount' => 5000000, 'level1_role' => 'asset_manager']);
+            \App\Models\ApprovalRule::create(['action' => 'disposal', 'is_active' => true, 'min_amount' => 100000, 'level1_role' => 'asset_manager', 'level2_role' => 'company_admin', 'level2_min_amount' => 1000000]);
+        }
+        if (\App\Models\ApprovalRequest::withTrashed()->exists()) {
+            return;
+        }
+        $maker = \App\Models\User::where('email', 'assets@precisionpolymers.in')->first();
+        if (! $maker) {
+            return;
+        }
+        $svc = app(\App\Services\ApprovalService::class);
+        $today = now()->toDateString();
+        try {
+            if ($imm = Asset::where('asset_code', 'IMM-0010')->first()) {
+                $to = \App\Models\Location::where('id', '!=', $imm->location_id)->where('type', 'plant')->orderBy('code')->first();
+                if ($to && ! $imm->isDisposed()) {
+                    $svc->submit('transfer', (float) $imm->current_book_value, ['asset_id' => $imm->id, 'transfer_date' => $today, 'to_location_id' => $to->id, 'reason' => 'Capacity balancing – 220T press needed for the new EV connector programme', 'affects_depreciation' => false],
+                        "Transfer {$imm->asset_code} – {$imm->name}: ".($imm->location?->name ?? '—')." → {$to->name}. Reason: capacity balancing for the EV connector programme", $imm, $maker, 'Tooling trials start next week.');
+                }
+            }
+            if ($dry = Asset::where('asset_code', 'AUX-0002')->first()) {
+                if (! $dry->isDisposed() && ($dry->last_depreciation_date === null || $dry->last_depreciation_date->lte(now()))) {
+                    $nbv = (float) app(\App\Services\DisposalService::class)->preview($dry, $today)['nbv'];
+                    $svc->submit('disposal', $nbv, ['asset_id' => $dry->id, 'disposal_date' => $today, 'disposal_type' => 'sale', 'buyer_name' => 'Shree Ganesh Plastics Machinery', 'sale_value' => 350000, 'disposal_cost' => 5000, 'reason' => 'Replaced by central drying system; units idle since Aug'],
+                        "Sale of {$dry->asset_code} – {$dry->name} · NBV ".inr($nbv).' · sale value '.inr(350000).' to Shree Ganesh Plastics Machinery', $dry, $maker);
+                }
+            }
+            $cat = \App\Models\AssetCategory::where('code', 'IMM')->first();
+            if ($cat) {
+                $data = ['name' => 'Injection Moulding Machine 300T – Engel victory', 'asset_category_id' => $cat->id, 'location_id' => \App\Models\Location::where('type', 'plant')->orderBy('code')->value('id'),
+                    'depreciation_method_id' => $cat->depreciation_method_id, 'asset_status_id' => \App\Models\AssetStatus::idFor(\App\Models\AssetStatus::ACTIVE),
+                    'capitalization_date' => $today, 'purchase_date' => $today, 'original_cost' => 8500000, 'residual_value' => 425000, 'useful_life_years' => $cat->useful_life_years ?: 15,
+                    'useful_life_months' => 0, 'quantity' => 1, 'unit_of_measure' => 'Nos', 'invoice_number' => 'ENG/26-27/0412'];
+                $svc->submit('asset_addition', 8500000, $data, 'Add asset “Injection Moulding Machine 300T – Engel victory” (Injection Moulding Machines) – cost '.inr(8500000), null, $maker, 'PO 4500012876 – machine installed and trial-run done.');
+            }
+        } catch (\Throwable $e) {
+            $this->command?->warn('Demo approval requests skipped: '.$e->getMessage());
+        }
+    }
 }

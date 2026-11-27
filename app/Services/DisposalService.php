@@ -39,8 +39,10 @@ class DisposalService
         return ['charge' => $charge, 'accumulated' => $acc, 'gross' => (float) $asset->original_cost, 'nbv' => round((float) $asset->original_cost - $acc, 2)];
     }
 
-    public function dispose(Asset $asset, array $data): AssetDisposal
+    /** Business checks shared by a direct disposal and an approval request. Returns the disposal date. */
+    public function check(Asset $asset, array $data): Carbon
     {
+        ApprovalService::assertNoPendingRequest($asset);
         $date = Carbon::parse($data['disposal_date'])->startOfDay();
         $fail = fn ($f, $m) => throw ValidationException::withMessages([$f => $m]);
         if ($asset->isDisposed() || $asset->disposals()->where('status', 'completed')->exists()) {
@@ -56,6 +58,13 @@ class DisposalService
         if ($asset->last_depreciation_date && $asset->last_depreciation_date->gt($date)) {
             $fail('disposal_date', 'Depreciation has already been posted up to '.fmt_date($asset->last_depreciation_date).', after the disposal date. Reverse that depreciation run first, then record the disposal.');
         }
+
+        return $date;
+    }
+
+    public function dispose(Asset $asset, array $data): AssetDisposal
+    {
+        $date = $this->check($asset, $data);
 
         return DB::transaction(function () use ($asset, $data, $date) {
             $before = (float) $asset->accumulated_depreciation;

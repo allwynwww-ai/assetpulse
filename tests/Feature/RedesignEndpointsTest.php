@@ -27,6 +27,9 @@ class RedesignEndpointsTest extends TestCase
         auth()->logout();
         $this->pp = User::where('email', 'admin@precisionpolymers.in')->firstOrFail();
         $this->acme = User::where('email', 'admin@acme.test')->firstOrFail();
+        // Seeded maker-checker demo requests/rules are covered by ApprovalWorkflowTest
+        \App\Models\ApprovalRequest::withoutGlobalScope(CompanyScope::class)->delete();
+        \App\Models\ApprovalRule::withoutGlobalScope(CompanyScope::class)->update(['is_active' => false]);
     }
 
     private function assets(User $u)

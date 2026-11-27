@@ -24,6 +24,9 @@ class NotificationPanelTest extends TestCase
         $this->seed(DatabaseSeeder::class);
         auth()->logout();
         $this->pp = User::where('email', 'admin@precisionpolymers.in')->firstOrFail();
+        // Seeded maker-checker demo requests/rules are covered by ApprovalWorkflowTest
+        \App\Models\ApprovalRequest::withoutGlobalScope(CompanyScope::class)->delete();
+        \App\Models\ApprovalRule::withoutGlobalScope(CompanyScope::class)->update(['is_active' => false]);
     }
 
     private function openBreakdowns()

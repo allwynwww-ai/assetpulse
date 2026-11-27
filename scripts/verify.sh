@@ -286,6 +286,24 @@ N2=$(cd "$(dirname "$0")/.." && php artisan tinker --execute='echo \App\Models\W
 if [ "$N1" = "$N2" ] && [ "${N1:-0}" -gt 0 ]; then PASS=$((PASS+1)); else FAIL=$((FAIL+1)); echo "  FAIL auto WO duplicates ($N1 -> $N2)"; fi
 J=$(login auditor@precisionpolymers.in)
 expect $J POST /pm-schedules/generate-work-orders 403
+echo "== Feature: approvals (maker-checker)"
+J=$(login admin@precisionpolymers.in)
+expect $J GET /approvals 200; body_has "Waiting for me"
+expect $J GET "/approvals?tab=all" 200; body_has "APR/"
+expect $J GET /approvals/rules 200
+APR=$(sql "select id from approval_requests where action='transfer' and status='pending' order by id limit 1")
+expect $J GET /approvals/$APR 200; body_has "Approve"
+M=$(login assets@precisionpolymers.in)
+expect $M POST /approvals/$APR/approve 302
+eq "maker cannot self-approve" "$(sql "select status from approval_requests where id=$APR")" pending
+expect $M GET /approvals/rules 403
+expect $J POST /approvals/$APR/approve 302 --data-urlencode "comment=verify ok"
+eq "approved transfer applied" "$(sql "select status from approval_requests where id=$APR")/$(sql "select count(*) from asset_transfers where id=(select result_id from approval_requests where id=$APR)")" "approved/1"
+V=$(login auditor@precisionpolymers.in)
+expect $V GET /approvals 200
+expect $V POST /approvals/$APR/approve 403
+A=$(login admin@acme.test)
+expect $A GET /approvals/$APR 404
 # __FEATURE_CHECKS__
 
 echo; echo "PASSED: $PASS  FAILED: $FAIL"

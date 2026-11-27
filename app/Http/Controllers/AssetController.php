@@ -160,6 +160,17 @@ class AssetController extends Controller
     {
         $data = $request->safe()->except(['attachments', 'attachment_type']);
 
+        // Maker-checker: above the company's threshold the asset is only created on final approval
+        $approvals = app(\App\Services\ApprovalService::class);
+        if ($approvals->levels('asset_addition', (float) $data['original_cost'])) {
+            $category = AssetCategory::find($data['asset_category_id']);
+            $req = $approvals->submit('asset_addition', (float) $data['original_cost'], $data,
+                'Add asset “'.$data['name'].'” ('.($category?->name ?? 'category').') – cost '.inr((float) $data['original_cost']).', put to use '.fmt_date($data['capitalization_date'] ?? null));
+            $note = $request->hasFile('attachments') ? ' Attachments were not kept – upload them on the asset once it is approved.' : '';
+
+            return redirect()->route('approvals.show', $req)->with('success', "Sent for approval ({$req->request_number}). The asset is added to the register once it is approved.".$note);
+        }
+
         $asset = DB::transaction(function () use ($data, $request) {
             $category = AssetCategory::findOrFail($data['asset_category_id']);
             $data['asset_code'] = $data['asset_code'] ?: $this->codes->next($category);

@@ -16,8 +16,10 @@ use Illuminate\Validation\ValidationException;
  */
 class TransferService
 {
-    public function transfer(Asset $asset, array $data): AssetTransfer
+    /** Business checks shared by a direct transfer and an approval request. Returns [date, destination]. */
+    public function check(Asset $asset, array $data): array
     {
+        ApprovalService::assertNoPendingRequest($asset);
         $date = Carbon::parse($data['transfer_date'])->startOfDay();
         $fail = fn ($f, $m) => throw ValidationException::withMessages([$f => $m]);
 
@@ -45,6 +47,13 @@ class TransferService
             && $to['cost_center_id'] == $asset->cost_center_id && $to['custodian'] == $asset->custodian) {
             $fail('to_location_id', 'Nothing changes – choose a different location, department, cost centre or custodian.');
         }
+
+        return [$date, $to];
+    }
+
+    public function transfer(Asset $asset, array $data): AssetTransfer
+    {
+        [$date, $to] = $this->check($asset, $data);
 
         return DB::transaction(function () use ($asset, $data, $date, $to) {
             $t = AssetTransfer::create([

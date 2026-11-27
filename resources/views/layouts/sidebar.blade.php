@@ -53,6 +53,7 @@
             <a href="{{ route('disposals.index') }}" class="{{ $link('disposals.*') }}" title="Disposals"><x-icon name="archive"/> <span class="nav-label">Disposals</span></a>
 
             <div class="nav-section">Operations</div>
+            <a href="{{ route('approvals.index') }}" class="{{ $link('approvals.*') }}" title="Approvals"><x-icon name="check-circle"/> <span class="nav-label">Approvals</span>{!! $badge($shell['approvals'] ?? 0, 'a', 'Waiting for your approval') !!}</a>
             <a href="{{ route('transfers.index') }}" class="{{ $link('transfers.*') }}" title="Transfers"><x-icon name="arrows"/> <span class="nav-label">Transfers</span></a>
             <a href="{{ route('pm-schedules.index') }}" class="{{ $link('pm-schedules.*') }}" title="PM schedules"><x-icon name="calendar-check"/> <span class="nav-label">PM schedules</span>{!! $badge($shell['pmDue'], 'r', 'PM overdue or due soon') !!}</a>
             <a href="{{ route('work-orders.index') }}" class="{{ $link('work-orders.*') }}" title="Work orders"><x-icon name="wrench"/> <span class="nav-label">Work orders</span>{!! $badge($shell['openWo'], 'a', 'Open work orders') !!}</a>

@@ -37,6 +37,7 @@ class Notifier
         $users = ($users ?? $this->recipients($category, $roles))
             ->filter(fn (User $u) => $u->wantsAlert($category) && $u->id !== $exceptUserId);
         $company = Tenant::company()?->name;
+        $lines = array_values(array_filter($lines, fn ($l) => filled($l)));
         $sent = 0;
         foreach ($users as $u) {
             $sent += $this->send($u, new AlertMessage($heading, $lines, $url, $actionLabel, $company)) ? 1 : 0;
