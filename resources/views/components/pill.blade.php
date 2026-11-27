@@ -7,6 +7,8 @@
         'preventive' => 'emerald', 'breakdown' => 'rose', 'corrective' => 'amber', 'inspection' => 'sky',
         'sale' => 'sky', 'scrap' => 'slate', 'write_off' => 'amber', 'donation' => 'violet', 'theft_loss' => 'rose', 'insurance_claim' => 'violet',
         'periodic' => 'brand', 'disposal' => 'rose', 'locked' => 'emerald', 'unlocked' => 'amber', 'overdue' => 'rose', 'due' => 'amber', 'ok' => 'emerald',
+        'previewed' => 'amber', 'committed' => 'emerald', 'discarded' => 'slate', 'pending' => 'amber', 'approved' => 'emerald', 'rejected' => 'rose',
+        'receipt' => 'emerald', 'issue' => 'amber', 'adjustment' => 'violet', 'return' => 'sky',
     ];
     $c = $map[$value] ?? 'slate';
     $label = \Illuminate\Support\Str::headline($value === 'finalized' ? 'finalised' : $value);

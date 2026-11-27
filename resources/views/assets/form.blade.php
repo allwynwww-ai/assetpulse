@@ -124,6 +124,15 @@
                             <div class="relative"><input id="f_wdv" type="number" step="0.0001" name="wdv_rate" x-model="wdv" class="form-input pr-8 tabular-nums"><span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-slate-400">%</span></div>
                             @error('wdv_rate')<p class="form-error">{{ $message }}</p>@enderror
                         </div>
+                        <div>
+                            <label class="form-label" for="f_shift">Shift basis</label>
+                            <select id="f_shift" name="shift_basis" class="form-input">
+                                <option value="">Per run parameter</option>
+                                @foreach (['single' => 'Single shift (1.0×)', 'double' => 'Double shift (1.5×)', 'triple' => 'Triple shift (2.0×)'] as $k => $l)<option value="{{ $k }}" @selected($v('shift_basis') === $k)>{{ $l }}</option>@endforeach
+                            </select>
+                            <p class="form-help">Schedule II extra-shift depreciation for this asset.</p>
+                            @error('shift_basis')<p class="form-error">{{ $message }}</p>@enderror
+                        </div>
                         <template x-if="methodCode() === 'UOP'">
                             <div class="contents">
                                 <div>
@@ -154,11 +163,13 @@
 
                 {{-- Warranty --}}
                 <div class="card">
-                    <div class="card-header"><div class="card-title">Warranty, insurance & notes</div></div>
+                    <div class="card-header"><div class="card-title">Warranty, insurance, AMC & notes</div></div>
                     <div class="card-body grid gap-5 md:grid-cols-2 lg:grid-cols-3">
                         @include('admin.master._field', ['record' => $asset, 'field' => $f('warranty_expiry_date', 'Warranty expiry', 'date')])
                         @include('admin.master._field', ['record' => $asset, 'field' => $f('insurance_policy_number', 'Insurance policy no.')])
                         @include('admin.master._field', ['record' => $asset, 'field' => $f('insurance_expiry_date', 'Insurance expiry', 'date')])
+                        @include('admin.master._field', ['record' => $asset, 'field' => $f('amc_vendor', 'AMC vendor')])
+                        @include('admin.master._field', ['record' => $asset, 'field' => $f('amc_expiry_date', 'AMC expiry', 'date')])
                         @include('admin.master._field', ['record' => $asset, 'field' => $f('notes', 'Notes', 'textarea', ['span' => 'full', 'rows' => 2])])
                     </div>
                 </div>

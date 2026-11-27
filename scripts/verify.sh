@@ -255,6 +255,16 @@ for m in $MASTERS; do expect $J GET /admin/$m 200; done
 expect $J POST /admin/companies/exit 302
 expect $J GET /assets 302
 
+echo "== Feature: opening register import"
+J=$(login admin@precisionpolymers.in)
+expect $J GET /assets/import 200; body_has "Download template"
+expect $J GET /assets/import/template 200
+J=$(login assets@precisionpolymers.in)
+expect $J GET /assets/import 403
+J=$(login auditor@precisionpolymers.in)
+expect $J GET /assets/import 403
+# __FEATURE_CHECKS__
+
 echo; echo "PASSED: $PASS  FAILED: $FAIL"
 rm -rf "$tmp"
 [ $FAIL -eq 0 ]

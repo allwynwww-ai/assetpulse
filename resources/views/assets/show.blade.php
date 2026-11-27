@@ -176,7 +176,7 @@
                                 if ((float) $asset->opening_accumulated_depreciation > 0) { $depRows[] = ['Opening acc. dep.', inr($asset->opening_accumulated_depreciation).' · '.fmt_date($asset->opening_balance_date)]; }
                             @endphp
                             {!! $section('Depreciation', 'calculator', $dl($depRows)) !!}
-                            {!! $section('Warranty & insurance', 'shield', $dl([['Warranty expiry', fmt_date($asset->warranty_expiry_date)], ['Insurance policy', $asset->insurance_policy_number, true], ['Insurance expiry', fmt_date($asset->insurance_expiry_date)]])) !!}
+                            {!! $section('Warranty, insurance & AMC', 'shield', $dl([['Warranty expiry', fmt_date($asset->warranty_expiry_date)], ['Insurance policy', $asset->insurance_policy_number, true], ['Insurance expiry', fmt_date($asset->insurance_expiry_date)], ['AMC', $asset->amc_vendor ? $asset->amc_vendor.' · to '.fmt_date($asset->amc_expiry_date) : ($asset->amc_expiry_date ? 'to '.fmt_date($asset->amc_expiry_date) : null)], ['Shift basis', $asset->shift_basis ? ucfirst($asset->shift_basis).' shift' : null]])) !!}
                             @if ($asset->description || $asset->notes)
                                 <div class="space-y-3 py-5 last:pb-0">
                                     @if ($asset->description)<div><div class="text-[11.5px] font-medium text-ink3">Description</div><div class="mt-0.5 whitespace-pre-line text-[13.5px] text-ink">{{ $asset->description }}</div></div>@endif

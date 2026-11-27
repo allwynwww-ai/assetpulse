@@ -20,6 +20,7 @@ class Asset extends TenantModel
             'last_depreciation_date' => 'date',
             'warranty_expiry_date' => 'date',
             'insurance_expiry_date' => 'date',
+            'amc_expiry_date' => 'date',
             'original_cost' => 'decimal:2',
             'residual_value' => 'decimal:2',
             'opening_accumulated_depreciation' => 'decimal:2',

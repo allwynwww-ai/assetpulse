@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin;
 use App\Http\Controllers\AssetController;
+use App\Http\Controllers\AssetImportController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepreciationRunController;
 use App\Http\Controllers\DisposalController;
@@ -116,6 +117,15 @@ Route::middleware('auth')->group(function () {
             Route::get('asset-categories/{category}/next-code', [AssetController::class, 'nextCode'])->name('assets.next-code');
             Route::post('assets/{asset}/attachments', [AssetController::class, 'uploadAttachment'])->name('assets.attachments.store');
             Route::delete('assets/{asset}/attachments/{attachment}', [AssetController::class, 'destroyAttachment'])->name('assets.attachments.destroy');
+        });
+        // Opening register import (company admin): template, upload + preview, all-or-nothing commit
+        Route::middleware('role:company_admin')->controller(AssetImportController::class)->group(function () {
+            Route::get('assets/import', 'index')->name('assets.import.index');
+            Route::get('assets/import/template', 'template')->name('assets.import.template');
+            Route::post('assets/import', 'upload')->name('assets.import.upload');
+            Route::get('assets/import/{import}', 'show')->whereNumber('import')->name('assets.import.show');
+            Route::post('assets/import/{import}/commit', 'commit')->whereNumber('import')->name('assets.import.commit');
+            Route::post('assets/import/{import}/discard', 'discard')->whereNumber('import')->name('assets.import.discard');
         });
         Route::get('assets', [AssetController::class, 'index'])->name('assets.index');
         Route::get('search/assets', [AssetController::class, 'search'])->name('assets.search');

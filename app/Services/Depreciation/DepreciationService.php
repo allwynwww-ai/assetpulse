@@ -102,6 +102,7 @@ class DepreciationService
             'depreciated_through' => $through?->toDateString(),
             'total_units' => $asset->total_units_capacity !== null ? (float) $asset->total_units_capacity : null,
             'units_consumed' => (float) $asset->units_consumed,
+            'shift_factor' => $asset->shift_basis ? (\App\Models\DepreciationRunParameter::SHIFT_FACTORS[$asset->shift_basis] ?? null) : null,
         ];
     }
 

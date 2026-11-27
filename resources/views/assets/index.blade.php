@@ -48,6 +48,9 @@
                     <div class="px-2.5 pb-1 pt-1.5 text-[11px] text-ink3">Uses the current search and filters.</div>
                 </div>
             </div>
+            @if (auth()->user()->canManageMasters())
+                <a href="{{ route('assets.import.index') }}" class="btn btn-secondary h-10 rounded-xl" title="Import opening register from Excel"><x-icon name="upload" class="h-4 w-4"/> <span class="hidden sm:inline">Import</span></a>
+            @endif
             @if ($canWrite)
                 <a href="{{ route('assets.create') }}" class="btn btn-primary h-10 rounded-xl px-4"><x-icon name="plus" class="h-4 w-4" stroke="2.25"/> <span class="sm:hidden">Add</span><span class="hidden sm:inline">Add asset</span></a>
             @endif

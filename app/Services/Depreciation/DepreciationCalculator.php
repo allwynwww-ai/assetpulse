@@ -81,6 +81,8 @@ final class DepreciationCalculator
     public function calculate(array $a, string $from, string $to, ?string $disposalDate = null): CalculationResult
     {
         $method = strtoupper($a['method'] ?? 'SLM');
+        // Per-asset shift override (Schedule II extra-shift), else the run parameter's factor
+        $shift = isset($a['shift_factor']) && $a['shift_factor'] !== null ? (float) $a['shift_factor'] : $this->shiftFactor;
         $cost = (float) $a['cost'];
         $residual = min((float) ($a['residual'] ?? 0), $cost);
         $lifeMonths = (int) $a['life_months'];
@@ -179,7 +181,7 @@ final class DepreciationCalculator
                 $base = $depreciable;
                 $annual = $lifeYears > 0 ? $depreciable / $lifeYears : 0;
             }
-            $charge = $annual * $fraction * $this->shiftFactor;
+            $charge = $annual * $fraction * $shift;
             $segments[] = ['from' => $cursor->toDateString(), 'to' => $segEnd->toDateString(), 'days' => $days, 'fy_days' => $fyDays,
                 'fraction' => round($fraction, 6), 'base' => round($base, 2), 'annual' => round($annual, 2), 'charge' => round($charge, 2)];
             $total += $charge;
@@ -198,7 +200,7 @@ final class DepreciationCalculator
         $res->amount = max(0, min($remaining, $amount));
         $res->details += [
             'segments' => $segments,
-            'shift_factor' => $this->shiftFactor,
+            'shift_factor' => $shift,
             'proration' => $this->prorationBasis,
             'formula' => $method === 'WDV'
                 ? 'Opening WDV of FY × rate × days ÷ days-in-FY'
