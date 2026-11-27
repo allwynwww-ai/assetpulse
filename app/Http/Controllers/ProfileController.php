@@ -24,6 +24,17 @@ class ProfileController extends Controller
     /**
      * Update the user's profile information.
      */
+    public function updateAlerts(Request $request): RedirectResponse
+    {
+        $prefs = ['email' => $request->boolean('email')];
+        foreach (array_keys(\App\Models\User::ALERT_CATEGORIES) as $k) {
+            $prefs[$k] = $request->boolean($k);
+        }
+        $request->user()->forceFill(['notification_preferences' => $prefs])->save();
+
+        return Redirect::to(route('profile.edit').'#alerts')->with('status', 'alerts-updated');
+    }
+
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
         $request->user()->fill($request->validated());

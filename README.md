@@ -96,6 +96,30 @@ docker run --rm --network host -e PORT=18080 -e APP_KEY="$(openssl rand -base64 
 
 Use `APP_ENV=staging` for plain-HTTP local testing, because `production` forces https URLs.
 
+## Opening register import
+
+**Asset register → Import** (company admin). Download the template (`/assets/import/template`): one row per asset, with the company's category, location, department, cost centre and vendor codes on a **Lists** sheet, and drop-downs for method and shift. Upload the filled file (.xlsx, .xls or .csv, up to 5,000 rows, 5 MB). Every row is checked against the company's masters: unknown codes, bad dates, duplicate asset codes, salvage ≥ cost, opening accumulated depreciation above cost − salvage, and a missing opening balance date. The preview lists each error by row. **Commit** creates all rows in one database transaction, so nothing is saved unless every row is valid, and writes an `imported` audit-log entry. Blank asset codes are auto-numbered. Blank salvage, life and method values take the category defaults. Depreciation starts the day after the opening balance date. Opening imports skip the approval workflow because they are a one-time takeover by the company admin.
+
+## Email alerts and daily jobs
+
+**What is sent:** one daily digest email per user, covering:
+- warranty, insurance and AMC expiry (at 60, 30 and 7 days before, and on the expiry day)
+- PM tasks due within their alert window, or overdue
+- approvals waiting on you
+- spare parts at or below reorder level
+
+Approval requests and decisions are emailed immediately. Each milestone is emailed once: `alert_logs` de-duplicates them, so a missed day never causes a repeat or a gap. The same items also appear in the app on **Alerts** (`/alerts`) and in the bell.
+
+**Who gets it:** each user sets their own preferences under **Profile → Email alerts** (a master switch plus four categories). By default, admins and asset managers get every category, and viewers get none.
+
+**How it runs (the free Render plan has no cron):**
+1. The container starts `php artisan schedule:work` (turn it off with `RUN_SCHEDULER=false`). It runs `app:daily` every hour from 07:00 to 22:00 IST. `app:daily` is idempotent per day, so the first time the instance is awake after 07:00 the day's jobs run, and later runs that day are skipped.
+2. A free instance sleeps after about 15 minutes without traffic. To guarantee a daily run, set `CRON_TOKEN` (any long random string) on the Render service. Then have a free external scheduler (cron-job.org, UptimeRobot or a GitHub Actions `schedule:`) call `https://<app>/cron/daily?token=<CRON_TOKEN>` once a day, for example at 07:05 IST. You can also send the token in the `X-Cron-Token` header. The endpoint returns 404 while `CRON_TOKEN` is unset.
+3. Other ways to run the jobs: `php artisan app:daily [--company=ID] [--force]`, or **Alerts → Run daily jobs now** (company admin). On a paid plan, a Render Cron Job running `php artisan app:daily` works as well.
+
+**Mail settings (Render → Environment):** `MAIL_MAILER` defaults to `log`, which writes emails to the service log and delivers nothing. To deliver email, set:
+`MAIL_MAILER=smtp`, `MAIL_HOST` (e.g. smtp.gmail.com, smtp.zoho.in, email-smtp.ap-south-1.amazonaws.com, smtp-relay.brevo.com), `MAIL_PORT` (587, or 465), `MAIL_SCHEME` (leave empty for STARTTLS on 587; `smtps` for 465), `MAIL_USERNAME`, `MAIL_PASSWORD` (an app password or SMTP key), `MAIL_FROM_ADDRESS` (a sender verified with that provider) and `MAIL_FROM_NAME=AssetPulse`. To check delivery, use **Alerts → Send me a test**.
+
 ## Logins (password for all: `password`)
 
 | Role | Email | Company |

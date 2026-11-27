@@ -18,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant' => \App\Http\Middleware\RequireCompanyContext::class,
         ]);
         $middleware->web(append: [\App\Http\Middleware\ResolveTenant::class]);
+        $middleware->validateCsrfTokens(except: ['cron/*']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

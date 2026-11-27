@@ -40,6 +40,7 @@
         @if ($hasTenant)
             <div class="nav-section">Overview</div>
             <a href="{{ route('dashboard') }}" class="{{ $link('dashboard') }}" title="Dashboard"><x-icon name="dashboard"/> <span class="nav-label">Dashboard</span></a>
+            <a href="{{ route('alerts.index') }}" class="{{ $link('alerts.*') }}" title="Alerts"><x-icon name="bell"/> <span class="nav-label">Alerts</span>{!! $badge($shell['expiring'] ?? 0, 'a', 'Warranty / insurance / AMC expiring') !!}</a>
 
             <div class="nav-section">Assets</div>
             <a href="{{ route('assets.index') }}" class="{{ request()->routeIs('assets.*') && ! request()->routeIs('assets.create') ? 'nav-link nav-link-active' : 'nav-link' }}" title="Asset register"><x-icon name="cube"/> <span class="nav-label">Asset register</span>{!! $badge($shell['assets'], 'n', 'Assets on the register') !!}</a>

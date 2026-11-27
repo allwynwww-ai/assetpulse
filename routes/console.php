@@ -39,3 +39,18 @@ Artisan::command('app:seed-if-empty', function () {
 
     return 0;
 })->purpose('Seed demo data or a Super Admin when the database has no users');
+
+// Idempotent demo data for the newer modules (Precision Polymers only); run on boot when DEMO_SEED=true
+Artisan::command('app:demo-extras', function () {
+    $this->call('db:seed', ['--class' => \Database\Seeders\FeatureDemoSeeder::class, '--force' => true]);
+})->purpose('Add demo data for newer modules to Precision Polymers (safe to repeat)');
+
+/*
+ * Daily jobs (alerts, auto work orders, stock). `schedule:work` runs inside the container
+ * (docker/entrypoint.sh, RUN_SCHEDULER=true). Hourly from 07:00 to 22:00 IST it catches up
+ * if today's run has not happened yet – the job itself is idempotent per day, so a free Render
+ * instance that was asleep at 07:00 still sends alerts the first time it is awake.
+ * For a guaranteed run, also point a daily external ping at POST /cron/daily (CRON_TOKEN).
+ */
+\Illuminate\Support\Facades\Schedule::command('app:daily --trigger=scheduler')
+    ->hourly()->between('07:00', '22:00')->timezone('Asia/Kolkata')->withoutOverlapping(30);

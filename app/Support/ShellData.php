@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Asset;
+use App\Models\AssetStatus;
 use App\Models\DepreciationRun;
 use App\Models\FinancialYear;
 use App\Models\PmSchedule;
@@ -19,7 +20,7 @@ final class ShellData
     public static function get(): array
     {
         if (Tenant::id() === null) {
-            return ['assets' => 0, 'postedRuns' => 0, 'pmDue' => 0, 'pmOverdue' => 0, 'openWo' => 0, 'breakdowns' => 0, 'fy' => null, 'alerts' => []];
+            return ['assets' => 0, 'postedRuns' => 0, 'pmDue' => 0, 'pmOverdue' => 0, 'openWo' => 0, 'breakdowns' => 0, 'fy' => null, 'alerts' => [], 'expiring' => 0];
         }
         $attrs = request()->attributes;
         $cached = $attrs->get('ap.shell');
@@ -52,6 +53,19 @@ final class ShellData
                 'sub' => $n === 1 ? 'Posted run – review and finalise' : 'Periods '.$postedRuns->pluck('period_label')->implode(', '),
                 'url' => $n === 1 ? route('depreciation.show', $postedRuns->first()) : route('depreciation.index', ['status' => 'posted'])];
         }
+        // Warranty / insurance / AMC expiring within 30 days (or expired in the last 30) – full list on the Alerts page
+        $closed = array_filter([AssetStatus::idFor(AssetStatus::DISPOSED), AssetStatus::idFor(AssetStatus::SCRAPPED)]);
+        $from = now()->subDays(30)->toDateString();
+        $to = now()->addDays(30)->toDateString();
+        $expiring = Asset::query()->when($closed, fn ($q) => $q->whereNotIn('asset_status_id', $closed))
+            ->where(fn ($q) => $q->whereBetween('warranty_expiry_date', [$from, $to])->orWhereBetween('insurance_expiry_date', [$from, $to])->orWhereBetween('amc_expiry_date', [$from, $to]))
+            ->count();
+        if ($expiring) {
+            $alerts[] = ['tone' => 'amber', 'icon' => 'shield', 'count' => $expiring,
+                'title' => $expiring.' '.Str::plural('asset', $expiring).' with warranty, insurance or AMC expiring',
+                'sub' => 'Within 30 days, or expired in the last 30',
+                'url' => route('alerts.index', ['category' => 'expiry'])];
+        }
         // Same rule as the dashboard: last completed month has no posted/finalised periodic run (writers only)
         $assetCount = Asset::count();
         if ($assetCount && auth()->user()?->canManageAssets()) {
@@ -75,6 +89,7 @@ final class ShellData
             'breakdowns' => $breakdowns,
             'fy' => FinancialYear::current(),
             'alerts' => $alerts,
+            'expiring' => $expiring,
         ];
         $attrs->set('ap.shell', $data);
 

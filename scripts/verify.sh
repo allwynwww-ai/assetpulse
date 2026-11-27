@@ -263,6 +263,17 @@ J=$(login assets@precisionpolymers.in)
 expect $J GET /assets/import 403
 J=$(login auditor@precisionpolymers.in)
 expect $J GET /assets/import 403
+echo "== Feature: email alerts"
+J=$(login admin@precisionpolymers.in)
+expect $J GET /alerts 200; body_has "Daily job runs"
+expect $J GET "/alerts?category=expiry" 200
+expect $J GET /profile 200; body_has "Email alerts"
+expect $J PATCH /profile/alerts 302 --data-urlencode "email=1" --data-urlencode "expiry=1" --data-urlencode "pm=1" --data-urlencode "approvals=1" --data-urlencode "stock=1"
+expect $J POST /alerts/run 302
+expect "$tmp/none" GET /cron/daily 404
+J=$(login auditor@precisionpolymers.in)
+expect $J GET /alerts 200
+expect $J POST /alerts/run 403
 # __FEATURE_CHECKS__
 
 echo; echo "PASSED: $PASS  FAILED: $FAIL"

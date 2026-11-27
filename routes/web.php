@@ -3,6 +3,8 @@
 use App\Http\Controllers\Admin;
 use App\Http\Controllers\AssetController;
 use App\Http\Controllers\AssetImportController;
+use App\Http\Controllers\AlertController;
+use App\Http\Controllers\CronController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepreciationRunController;
 use App\Http\Controllers\DisposalController;
@@ -13,11 +15,15 @@ use App\Http\Controllers\TransferController;
 use App\Http\Controllers\WorkOrderController;
 use Illuminate\Support\Facades\Route;
 
+// Daily jobs trigger for an external scheduler (token in CRON_TOKEN; 404 when unset)
+Route::match(['get', 'post'], '/cron/daily', [CronController::class, 'daily'])->middleware('throttle:10,1')->name('cron.daily');
+
 Route::get('/', fn () => redirect()->route(auth()->check() ? 'dashboard' : 'login'));
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::patch('/profile/alerts', [ProfileController::class, 'updateAlerts'])->name('profile.alerts');
 
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
@@ -180,6 +186,11 @@ Route::middleware('auth')->group(function () {
         Route::get('work-orders/{workOrder}', [WorkOrderController::class, 'show'])->name('work-orders.show');
         Route::get('disposals', [DisposalController::class, 'index'])->name('disposals.index');
         Route::get('disposals/{disposal}', [DisposalController::class, 'show'])->name('disposals.show');
+
+        // Alerts: everyone reads; company admin can run the daily jobs now
+        Route::get('alerts', [AlertController::class, 'index'])->name('alerts.index');
+        Route::post('alerts/test', [AlertController::class, 'test'])->name('alerts.test');
+        Route::post('alerts/run', [AlertController::class, 'run'])->middleware('role:company_admin')->name('alerts.run');
 
         // Reports (all roles) – ?export=xlsx|pdf
         Route::get('reports', [ReportController::class, 'index'])->name('reports.index');

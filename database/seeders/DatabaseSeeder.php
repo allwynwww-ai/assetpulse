@@ -42,6 +42,7 @@ class DatabaseSeeder extends Seeder
 
         $pp = $this->precisionPolymers($pwd);
         $this->isolationTestCompany($pwd);
+        $this->call(FeatureDemoSeeder::class);
 
         $this->command?->info("Seeded {$pp->name} and a second isolation-test company. All passwords: password");
     }

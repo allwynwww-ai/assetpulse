@@ -40,6 +40,7 @@ class User extends Authenticatable
             'last_login_at' => 'datetime',
             'password' => 'hashed',
             'role' => Role::class,
+            'notification_preferences' => 'array',
         ];
     }
 
@@ -79,6 +80,34 @@ class User extends Authenticatable
     public function canManageAssets(): bool
     {
         return $this->hasRole(Role::SuperAdmin, Role::CompanyAdmin, Role::AssetManager);
+    }
+
+    /** Email alert categories a user can switch on or off. */
+    public const ALERT_CATEGORIES = [
+        'expiry' => ['Warranty, insurance & AMC expiry', 'At 60, 30 and 7 days before, and on the expiry day.'],
+        'pm' => ['Preventive maintenance', 'PM tasks coming due or overdue, and work orders raised automatically.'],
+        'approvals' => ['Approvals', 'Requests waiting for you, and decisions on your own requests.'],
+        'stock' => ['Spare-parts stock', 'Parts at or below their reorder level.'],
+    ];
+
+    /** Effective preferences: stored choices over role defaults (viewers start with everything off). */
+    public function alertPreferences(): array
+    {
+        $default = $this->role !== Role::Viewer;
+        $stored = (array) ($this->notification_preferences ?? []);
+        $out = ['email' => (bool) ($stored['email'] ?? $default)];
+        foreach (array_keys(self::ALERT_CATEGORIES) as $k) {
+            $out[$k] = (bool) ($stored[$k] ?? $default);
+        }
+
+        return $out;
+    }
+
+    public function wantsAlert(string $category): bool
+    {
+        $p = $this->alertPreferences();
+
+        return $p['email'] && ($p[$category] ?? false) && filled($this->email);
     }
 
     public function getInitialsAttribute(): string

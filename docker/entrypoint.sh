@@ -36,6 +36,8 @@ done
 
 # Demo data (DEMO_SEED=true) or a Super Admin (ADMIN_EMAIL/ADMIN_PASSWORD) - only when no users exist
 php artisan app:seed-if-empty --no-interaction
+# Demo data for newer modules on an existing demo database (idempotent, Precision Polymers only)
+if [ "${DEMO_SEED:-false}" = "true" ]; then php artisan app:demo-extras --no-interaction || log "demo extras failed (ignored)"; fi
 
 php artisan storage:link --force >/dev/null 2>&1 || true
 chown -R www-data:www-data storage
@@ -53,12 +55,22 @@ FPM_PID=$!
 nginx -g 'daemon off;' &
 NGINX_PID=$!
 
+# In-container scheduler for the daily jobs (alerts, auto work orders, low stock). It only runs while the
+# instance is awake; app:daily catches up hourly 07:00-22:00 IST and is idempotent per day. Disable with RUN_SCHEDULER=false.
+SCHED_PID=""
+if [ "${RUN_SCHEDULER:-true}" = "true" ]; then
+  php artisan schedule:work --no-interaction &
+  SCHED_PID=$!
+  log "scheduler started"
+fi
+
 STOPPING=0
 term() {
   [ "$STOPPING" = 1 ] && return 0
   STOPPING=1; log "shutting down"
   kill -QUIT "$NGINX_PID" 2>/dev/null || true
   kill -QUIT "$FPM_PID" 2>/dev/null || true
+  [ -n "$SCHED_PID" ] && kill -TERM "$SCHED_PID" 2>/dev/null || true
 }
 trap term TERM INT QUIT
 
