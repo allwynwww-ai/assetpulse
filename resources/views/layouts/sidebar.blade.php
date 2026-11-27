@@ -60,6 +60,7 @@
             <a href="{{ route('transfers.index') }}" class="{{ $link('transfers.*') }}" title="Transfers"><x-icon name="arrows"/> <span class="nav-label">Transfers</span></a>
             <a href="{{ route('pm-schedules.index') }}" class="{{ $link('pm-schedules.*') }}" title="PM schedules"><x-icon name="calendar-check"/> <span class="nav-label">PM schedules</span>{!! $badge($shell['pmDue'], 'r', 'PM overdue or due soon') !!}</a>
             <a href="{{ route('work-orders.index') }}" class="{{ $link('work-orders.*') }}" title="Work orders"><x-icon name="wrench"/> <span class="nav-label">Work orders</span>{!! $badge($shell['openWo'], 'a', 'Open work orders') !!}</a>
+            <a href="{{ route('spare-parts.index') }}" class="{{ $link('spare-parts.*') }}" title="Spare parts"><x-icon name="package"/> <span class="nav-label">Spare parts</span>{!! $badge($shell['lowStock'] ?? 0, 'r', 'Parts at or below reorder level') !!}</a>
 
             <div class="nav-section">Insights</div>
             <a href="{{ route('reports.index') }}" class="{{ $link('reports.*') }}" title="Reports"><x-icon name="chart"/> <span class="nav-label">Reports</span></a>

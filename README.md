@@ -179,6 +179,39 @@ It also has a second approver, `plant@precisionpolymers.in` (Plant Head, Asset M
 - The names must exactly match the ledgers in Tally. Create them in Tally first, then import via **Gateway of Tally → Import → Transactions**.
 - Importing the same file twice creates duplicate vouchers, so export each period once.
 
+## Spare-parts inventory
+
+**Operations → Spare parts** is the maintenance stores. Each part has:
+- a code and name
+- a category
+- a unit
+- a minimum (safety) level and a reorder level
+- a reorder quantity
+- a preferred supplier and a bin
+
+Stock is held **per location**.
+
+On a part's page, Company Admins and Asset Managers can post the following. Everyone else can view.
+
+| Posting | What it does |
+|---|---|
+| **Receive** | Takes quantity, unit cost, supplier and invoice/GRN, and re-averages the **moving average cost**. |
+| **Issue** | Issues to an open work order at the moving average. The value is **added to the WO's parts cost**, and the WO page also has a quick *Parts from stores* issue form. |
+| **Return** | Returns unused parts from a WO, up to what was issued. The value comes off the WO's parts cost. |
+| **Count** | Records a physical count, and the difference is posted as an adjustment. |
+| **Transfer** | Moves stock between locations. |
+
+**Records and checks:**
+- Every posting gets a number (`STK/2627/0001`) in the **stock ledger**, with quantity, rate, value and the running balance at that location. The ledger can be filtered by part, location, type and date.
+- Stock can never go negative.
+- A WO can't be completed with a parts cost lower than the value issued from stores.
+
+**Low-stock alerts:**
+- Parts at or below the reorder level (or the minimum) show in the list filter, the sidebar badge and the bell.
+- They are also included in the daily email digest under the *Spare-parts stock* preference, once per low-stock episode. The part alerts again after the next receipt if it runs low again.
+
+**Demo setup:** Precision Polymers has eight demo parts, with heaters and seals issued to an open WO and a few parts below reorder level.
+
 ## Logins (password for all: `password`)
 
 - plant@precisionpolymers.in: Plant Head (Asset Manager). This is the demo second approver.

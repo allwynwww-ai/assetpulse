@@ -42,6 +42,37 @@
                 <div class="card p-4"><div class="stat-label">Downtime</div><div class="text-lg font-semibold">{{ number_format((float) $wo->downtime_hours, 1) }} h</div></div>
             </div>
 
+            @if ($wo->stockMovements->isNotEmpty() || ($canWrite && $open))
+                <div class="card" x-data="{ part: '' }">
+                    <div class="card-header"><div class="card-title">Parts from stores</div><div class="text-xs text-ink3">{{ inr($wo->storesIssuedValue()) }} issued (in parts cost)</div></div>
+                    @if ($wo->stockMovements->isNotEmpty())
+                        <div class="divide-y divide-line">
+                            @foreach ($wo->stockMovements as $m)
+                                <div class="flex items-center gap-3 px-5 py-2 text-[13px]">
+                                    <span class="font-mono text-xs text-ink3">{{ $m->movement_number }}</span>
+                                    <a href="{{ route('spare-parts.show', $m->spare_part_id) }}" class="min-w-0 flex-1 truncate text-brand-700 hover:underline">{{ $m->part?->part_code }} – {{ $m->part?->name }}</a>
+                                    <span class="text-xs text-ink3">{{ $m->type === 'return' ? 'returned' : 'issued' }} · {{ $m->location?->name }}</span>
+                                    <span class="tnum font-semibold">{{ rtrim(rtrim(number_format(abs((float) $m->quantity), 3), '0'), '.') }} {{ $m->part?->uom }}</span>
+                                    <span class="w-24 text-right tnum">{{ inr(-(float) $m->value, 0) }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                    @if ($canWrite && $open && $spares->isNotEmpty())
+                        <form method="POST" :action="part ? '{{ url('spare-parts') }}/' + part + '/issue' : '#'" class="grid gap-3 border-t border-line px-5 py-4 sm:grid-cols-[1fr_10rem_7rem_auto] sm:items-end">
+                            @csrf
+                            <input type="hidden" name="work_order_id" value="{{ $wo->id }}"><input type="hidden" name="movement_date" value="{{ now()->toDateString() }}">
+                            <div><label class="form-label">Spare part</label><select x-model="part" required class="form-input"><option value="">Choose…</option>@foreach ($spares as $sp)<option value="{{ $sp->id }}">{{ $sp->part_code }} – {{ \Illuminate\Support\Str::limit($sp->name, 40) }} ({{ rtrim(rtrim(number_format((float) $sp->stocks_sum_quantity, 3), '0'), '.') }} {{ $sp->uom }})</option>@endforeach</select></div>
+                            <div><label class="form-label">From location</label><select name="location_id" required class="form-input">@foreach ($storeLocations as $id => $n)<option value="{{ $id }}" @selected($id == $wo->asset?->location_id)>{{ $n }}</option>@endforeach</select></div>
+                            <div><label class="form-label">Qty</label><input type="number" name="quantity" step="0.001" min="0.001" required class="form-input tnum"></div>
+                            <button class="btn-primary" :disabled="!part">Issue</button>
+                        </form>
+                    @endif
+                    @error('quantity')<p class="form-error px-5 pb-3">{{ $message }}</p>@enderror
+                    @error('work_order_id')<p class="form-error px-5 pb-3">{{ $message }}</p>@enderror
+                </div>
+            @endif
+
             @if ($canWrite && $open)
                 <form method="POST" action="{{ route('work-orders.complete', $wo) }}" class="card">
                     @csrf

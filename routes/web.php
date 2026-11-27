@@ -6,6 +6,7 @@ use App\Http\Controllers\AssetImportController;
 use App\Http\Controllers\AlertController;
 use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\JournalExportController;
+use App\Http\Controllers\SparePartController;
 use App\Http\Controllers\CronController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepreciationRunController;
@@ -207,6 +208,20 @@ Route::middleware('auth')->group(function () {
             Route::post('approvals/{approval}/reject', [ApprovalController::class, 'reject'])->whereNumber('approval')->name('approvals.reject');
             Route::post('approvals/{approval}/cancel', [ApprovalController::class, 'cancel'])->whereNumber('approval')->name('approvals.cancel');
         });
+
+        // Spare-parts inventory: everyone can view; stores postings by admins / asset managers
+        Route::get('spare-parts', [SparePartController::class, 'index'])->name('spare-parts.index');
+        Route::get('spare-parts/ledger', [SparePartController::class, 'ledger'])->name('spare-parts.ledger');
+        Route::middleware('role:company_admin,asset_manager')->group(function () {
+            Route::get('spare-parts/create', [SparePartController::class, 'create'])->name('spare-parts.create');
+            Route::post('spare-parts', [SparePartController::class, 'store'])->name('spare-parts.store');
+            Route::get('spare-parts/{sparePart}/edit', [SparePartController::class, 'edit'])->name('spare-parts.edit');
+            Route::put('spare-parts/{sparePart}', [SparePartController::class, 'update'])->name('spare-parts.update');
+            foreach (['receive' => 'receive', 'issue' => 'issue', 'return' => 'returnPart', 'adjust' => 'adjust', 'transfer' => 'transfer'] as $uri => $m) {
+                Route::post("spare-parts/{sparePart}/{$uri}", [SparePartController::class, $m])->name("spare-parts.{$uri}");
+            }
+        });
+        Route::get('spare-parts/{sparePart}', [SparePartController::class, 'show'])->name('spare-parts.show');
 
         // Journal export to Tally / CSV (accounts users)
         Route::middleware('role:company_admin,asset_manager')->group(function () {

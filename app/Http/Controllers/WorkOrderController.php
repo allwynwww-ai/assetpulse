@@ -60,7 +60,12 @@ class WorkOrderController extends Controller
     {
         $workOrder->load(['asset.status', 'asset.location', 'pmSchedule', 'vendor', 'creator', 'completer', 'auditLogs']);
 
-        return view('maintenance.wo-show', ['wo' => $workOrder, 'vendors' => Vendor::orderBy('name')->pluck('name', 'id')]);
+        $workOrder->load(['stockMovements' => fn ($q) => $q->with(['part:id,part_code,name,uom', 'location:id,name'])->orderBy('id')]);
+        $canStores = auth()->user()->canManageAssets() && ! in_array($workOrder->status, ['completed', 'cancelled'], true);
+
+        return view('maintenance.wo-show', ['wo' => $workOrder, 'vendors' => Vendor::orderBy('name')->pluck('name', 'id'),
+            'spares' => $canStores ? \App\Models\SparePart::where('is_active', true)->withSum('stocks', 'quantity')->orderBy('part_code')->get(['id', 'part_code', 'name', 'uom', 'unit_cost']) : collect(),
+            'storeLocations' => $canStores ? \App\Models\Location::orderBy('name')->pluck('name', 'id') : collect()]);
     }
 
     public function edit(WorkOrder $workOrder)
@@ -93,13 +98,13 @@ class WorkOrderController extends Controller
         $data = $request->validate([
             'completed_at' => ['required', 'date', 'before_or_equal:now'],
             'labour_cost' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
-            'parts_cost' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'parts_cost' => ['nullable', 'numeric', 'min:'.$workOrder->storesIssuedValue(), 'max:999999999'],
             'external_cost' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
             'downtime_hours' => ['nullable', 'numeric', 'min:0', 'max:99999'],
             'root_cause' => ['nullable', 'string', 'max:2000', Rule::requiredIf($workOrder->type === 'breakdown')],
             'action_taken' => ['required', 'string', 'max:2000'],
             'meter_reading' => ['nullable', 'numeric', 'min:0'],
-        ]);
+        ], ['parts_cost.min' => 'Parts cost cannot be less than the :min issued from stores.']);
         $this->svc->complete($workOrder, $data);
 
         return back()->with('success', "{$workOrder->wo_number} completed – total cost ".inr($workOrder->total_cost).'.');
@@ -129,10 +134,10 @@ class WorkOrderController extends Controller
             'scheduled_date' => ['nullable', 'date'],
             'assigned_to' => ['nullable', 'string', 'max:255'],
             'labour_cost' => ['nullable', 'numeric', 'min:0'],
-            'parts_cost' => ['nullable', 'numeric', 'min:0'],
+            'parts_cost' => ['nullable', 'numeric', 'min:'.($request->route('workOrder')?->storesIssuedValue() ?? 0)],
             'external_cost' => ['nullable', 'numeric', 'min:0'],
             'downtime_hours' => ['nullable', 'numeric', 'min:0'],
-        ], ['pm_schedule_id.exists' => 'The PM schedule does not belong to the selected asset.']);
+        ], ['parts_cost.min' => 'Parts cost cannot be less than the :min issued from stores.', 'pm_schedule_id.exists' => 'The PM schedule does not belong to the selected asset.']);
         foreach (['labour_cost', 'parts_cost', 'external_cost', 'downtime_hours'] as $f) {
             $data[$f] = (float) ($data[$f] ?? 0);
         }

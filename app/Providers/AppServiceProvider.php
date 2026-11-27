@@ -43,6 +43,20 @@ class AppServiceProvider extends ServiceProvider
                 'detail' => ($wo->asset?->asset_code ?? '').' '.($wo->asset?->name ?? '').' · scheduled '.($wo->scheduled_date?->format('d M Y') ?? '—'),
                 'date' => $wo->scheduled_date?->toDateString(), 'days' => 0, 'url' => route('work-orders.show', $wo), 'roles' => null])->all());
 
+        // Spare parts at / below reorder level: counted by the daily job, emailed once per low-stock episode
+        // (the key changes after the next receipt, so a part that runs low again alerts again)
+        \App\Services\Alerts\DailyJobs::register('low_stock', fn ($today) => ['items' => \App\Models\SparePart::lowStock()->count()]);
+        \App\Services\Alerts\AlertCollector::register('stock', fn ($today) => \App\Models\SparePart::lowStock()->map(function ($p) {
+            $st = $p->stockStatus();
+            $lastIn = \App\Models\StockMovement::where('spare_part_id', $p->id)->where('quantity', '>', 0)->max('id') ?? 0;
+            $q = fn ($v) => rtrim(rtrim(number_format((float) $v, 3), '0'), '.');
+
+            return ['key' => "stock:{$p->id}:{$st}:{$lastIn}", 'category' => 'stock', 'tone' => $st === 'reorder' ? 'amber' : 'rose', 'icon' => 'package',
+                'title' => \App\Models\SparePart::STATUS[$st][0].' – '.$p->part_code.' '.$p->name,
+                'detail' => 'On hand '.$q($p->onHand()).' '.$p->uom.' · reorder at '.$q($p->reorder_level).($p->reorder_qty ? ' · order '.$q($p->reorder_qty) : ''),
+                'date' => now()->toDateString(), 'days' => 0, 'url' => route('spare-parts.show', $p), 'roles' => ['company_admin', 'asset_manager']];
+        })->all());
+
         // Behind Render's TLS-terminating proxy: always generate https:// URLs in production
         // (trustProxies('*') in bootstrap/app.php makes request->secure() correct as well).
         if ($this->app->isProduction() || filter_var(env('FORCE_HTTPS', false), FILTER_VALIDATE_BOOL)) {

@@ -316,6 +316,25 @@ V=$(login auditor@precisionpolymers.in)
 expect $V GET /journal-export 403
 A=$(login admin@acme.test)
 expect $A GET /depreciation/runs/$RUN/journal.xml 404
+echo "== Feature: spare-parts inventory"
+J=$(login admin@precisionpolymers.in)
+expect $J GET /spare-parts 200; body_has "HYD-SEAL-80"
+expect $J GET "/spare-parts?stock=low" 200; body_has "Reorder"
+expect $J GET /spare-parts/ledger 200; body_has "STK/"
+SP=$(sql "select id from spare_parts where company_id=1 and part_code='HTR-BND-60'")
+LOC=$(sql "select location_id from spare_part_stocks where spare_part_id=$SP order by id limit 1")
+WO=$(sql "select id from work_orders where company_id=1 and status in ('open','in_progress') and deleted_at is null order by id desc limit 1")
+expect $J GET /spare-parts/$SP 200
+Q0=$(sql "select quantity from spare_part_stocks where spare_part_id=$SP and location_id=$LOC")
+PC0=$(sql "select parts_cost from work_orders where id=$WO")
+expect $J POST /spare-parts/$SP/issue 302 --data-urlencode "location_id=$LOC" --data-urlencode "quantity=2" --data-urlencode "movement_date=$(date +%F)" --data-urlencode "work_order_id=$WO"
+eq "issue reduces stock by 2" "$(php -r "echo (float)'$(sql "select quantity from spare_part_stocks where spare_part_id=$SP and location_id=$LOC")' == (float)'$Q0' - 2 ? 'ok' : 'bad';")" ok
+eq "issue feeds WO parts cost" "$(php -r "echo round($(sql "select parts_cost from work_orders where id=$WO") - $PC0, 2) == round(2*$(sql "select unit_cost from spare_parts where id=$SP"), 2) ? 'ok' : 'bad';")" ok
+expect $J GET /work-orders/$WO 200; body_has "Parts from stores"
+V=$(login auditor@precisionpolymers.in)
+expect $V POST /spare-parts/$SP/receive 403 --data-urlencode "location_id=$LOC" --data-urlencode "quantity=1" --data-urlencode "unit_cost=1" --data-urlencode "movement_date=$(date +%F)"
+A=$(login admin@acme.test)
+expect $A GET /spare-parts/$SP 404
 # __FEATURE_CHECKS__
 
 echo; echo "PASSED: $PASS  FAILED: $FAIL"

@@ -32,5 +32,11 @@ class WorkOrder extends TenantModel
     public function pmSchedule(): BelongsTo { return $this->belongsTo(PmSchedule::class)->withTrashed(); }
     public function vendor(): BelongsTo { return $this->belongsTo(Vendor::class)->withTrashed(); }
     public function creator(): BelongsTo { return $this->belongsTo(User::class, 'created_by')->withTrashed(); }
+    public function stockMovements(): \Illuminate\Database\Eloquent\Relations\HasMany { return $this->hasMany(StockMovement::class); }
+    /** Net value of spare parts issued from stores to this WO (issues less returns). */
+    public function storesIssuedValue(): float
+    {
+        return round(-(float) $this->stockMovements()->whereIn('type', ['issue', 'return'])->sum('value'), 2);
+    }
     public function completer(): BelongsTo { return $this->belongsTo(User::class, 'completed_by')->withTrashed(); }
 }

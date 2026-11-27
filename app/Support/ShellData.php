@@ -20,7 +20,7 @@ final class ShellData
     public static function get(): array
     {
         if (Tenant::id() === null) {
-            return ['assets' => 0, 'postedRuns' => 0, 'pmDue' => 0, 'pmOverdue' => 0, 'openWo' => 0, 'breakdowns' => 0, 'fy' => null, 'alerts' => [], 'expiring' => 0, 'approvals' => 0];
+            return ['assets' => 0, 'postedRuns' => 0, 'pmDue' => 0, 'pmOverdue' => 0, 'openWo' => 0, 'breakdowns' => 0, 'fy' => null, 'alerts' => [], 'expiring' => 0, 'approvals' => 0, 'lowStock' => 0];
         }
         $attrs = request()->attributes;
         $cached = $attrs->get('ap.shell');
@@ -74,6 +74,14 @@ final class ShellData
                 'sub' => 'Within 30 days, or expired in the last 30',
                 'url' => route('alerts.index', ['category' => 'expiry'])];
         }
+        // Spare parts at or below reorder / minimum level
+        $lowStock = \App\Models\SparePart::lowStock()->count();
+        if ($lowStock && auth()->user()?->canManageAssets()) {
+            $alerts[] = ['tone' => 'rose', 'icon' => 'package', 'count' => $lowStock,
+                'title' => $lowStock.' spare '.Str::plural('part', $lowStock).' at or below reorder level',
+                'sub' => 'Raise purchase requisitions before stock runs out',
+                'url' => route('spare-parts.index', ['stock' => 'low'])];
+        }
         // Same rule as the dashboard: last completed month has no posted/finalised periodic run (writers only)
         $assetCount = Asset::count();
         if ($assetCount && auth()->user()?->canManageAssets()) {
@@ -99,6 +107,7 @@ final class ShellData
             'alerts' => $alerts,
             'expiring' => $expiring,
             'approvals' => $approvalsWaiting,
+            'lowStock' => $lowStock,
         ];
         $attrs->set('ap.shell', $data);
 

@@ -116,4 +116,36 @@ class FeatureDemoSeeder extends Seeder
             'categories' => $cats,
         ]])->saveQuietly();
     }
+    /** Feature 6: a small maintenance stores – receipts, one issue to an open WO, two parts below reorder level. */
+    protected function seedSpareParts(Company $company): void
+    {
+        if (\App\Models\SparePart::withTrashed()->exists()) {
+            return;
+        }
+        $loc = fn (string $like) => \App\Models\Location::where('name', 'like', "%{$like}%")->value('id') ?? \App\Models\Location::value('id');
+        $vendor = fn (string $like) => \App\Models\Vendor::where('name', 'like', "%{$like}%")->value('id');
+        $svc = app(\App\Services\SparePartService::class);
+        $date = now()->subDays(20)->toDateString();
+        $parts = [
+            // code, name, category, uom, min, reorder, reorder qty, vendor, location, qty, rate
+            ['HYD-SEAL-80', 'Hydraulic cylinder seal kit 80 mm', 'Hydraulics', 'Set', 2, 4, 6, 'Milacron', 'Chakan', 7, 4850],
+            ['HTR-BND-60', 'Barrel heater band 60 x 50 mm, 450 W', 'Heaters', 'Nos', 6, 10, 20, 'Engel', 'Chakan', 24, 1350],
+            ['TC-J-150', 'Thermocouple J-type 150 mm', 'Electrical', 'Nos', 5, 8, 20, 'Schneider', 'Chakan', 6, 620],
+            ['NZL-TIP-12', 'Nozzle tip 12 mm (hardened)', 'Screw & barrel', 'Nos', 2, 3, 4, 'Ferromatik', 'Tool Room', 5, 3900],
+            ['CHK-RNG-45', 'Non-return check ring assembly 45 mm', 'Screw & barrel', 'Nos', 1, 2, 2, 'Milacron', 'Chakan', 1, 18500],
+            ['FLT-HYD-10', 'Hydraulic return filter element 10 micron', 'Hydraulics', 'Nos', 4, 6, 12, 'Atlas', 'Ranjangaon', 14, 2150],
+            ['CTR-25A', 'Contactor 25 A, 415 V coil', 'Electrical', 'Nos', 2, 3, 5, 'Schneider', 'Ranjangaon', 8, 2680],
+            ['EJP-6X200', 'Ejector pin 6 x 200 mm (nitrided)', 'Mould spares', 'Nos', 20, 40, 100, 'Sai Mould', 'Tool Room', 120, 145],
+        ];
+        $wo = \App\Models\WorkOrder::whereIn('status', ['open', 'in_progress'])->orderBy('id')->first();
+        foreach ($parts as [$code, $name, $cat, $uom, $min, $re, $rq, $v, $l, $qty, $rate]) {
+            $p = \App\Models\SparePart::create(['part_code' => $code, 'name' => $name, 'category' => $cat, 'uom' => $uom,
+                'min_level' => $min, 'reorder_level' => $re, 'reorder_qty' => $rq, 'vendor_id' => $vendor($v), 'is_active' => true]);
+            $svc->receive($p, $loc($l), $qty, $rate, $date, ['vendor_id' => $p->vendor_id, 'reference' => 'Opening stock']);
+        }
+        if ($wo) {
+            $svc->issue(\App\Models\SparePart::where('part_code', 'HTR-BND-60')->first(), $loc('Chakan'), 4, now()->subDays(2)->toDateString(), $wo, 'Replaced zone 2 & 3 heaters');
+            $svc->issue(\App\Models\SparePart::where('part_code', 'HYD-SEAL-80')->first(), $loc('Chakan'), 4, now()->subDays(2)->toDateString(), $wo, 'Clamp cylinder reseal');
+        }
+    }
 }

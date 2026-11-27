@@ -24,6 +24,7 @@ class NotificationPanelTest extends TestCase
         $this->seed(DatabaseSeeder::class);
         auth()->logout();
         $this->pp = User::where('email', 'admin@precisionpolymers.in')->firstOrFail();
+        \App\Models\SparePart::withoutGlobalScope(CompanyScope::class)->update(['min_level' => 0, 'reorder_level' => 0]); // stock alerts: SparePartsTest
         // Seeded maker-checker demo requests/rules are covered by ApprovalWorkflowTest
         \App\Models\ApprovalRequest::withoutGlobalScope(CompanyScope::class)->delete();
         \App\Models\ApprovalRule::withoutGlobalScope(CompanyScope::class)->update(['is_active' => false]);
