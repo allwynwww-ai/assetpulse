@@ -78,6 +78,8 @@
         @if ($u->isSuperAdmin())
             <div class="nav-section">Platform</div>
             <a href="{{ route('admin.companies.index') }}" class="{{ $link('admin.companies.*') }}" title="Companies"><x-icon name="company"/> <span class="nav-label">Companies</span></a>
+            {{-- TEMPORARY: remove with DatabaseBackupController --}}
+            <a href="{{ route('superadmin.database-backup') }}" class="{{ $link('superadmin.database-backup') }}" title="Download a full SQL backup of the database"><x-icon name="download"/> <span class="nav-label">Download DB backup</span></a>
             @unless ($hasTenant)
                 <a href="{{ route('admin.users.index') }}" class="{{ $link('admin.users.*') }}" title="All users"><x-icon name="users"/> <span class="nav-label">All users</span></a>
                 <a href="{{ route('admin.audit-logs.index') }}" class="{{ $link('admin.audit-logs.*') }}" title="Platform audit log"><x-icon name="shield"/> <span class="nav-label">Platform audit log</span></a>

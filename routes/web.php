@@ -6,10 +6,10 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepreciationRunController;
 use App\Http\Controllers\DisposalController;
 use App\Http\Controllers\PmScheduleController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\TransferController;
 use App\Http\Controllers\WorkOrderController;
-use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route(auth()->check() ? 'dashboard' : 'login'));
@@ -19,6 +19,17 @@ Route::middleware('auth')->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
 
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+
+    /*
+    |--------------------------------------------------------------------------
+    | TEMPORARY: Super Admin full-database backup download.
+    | Remove this route together with Admin\DatabaseBackupController and the
+    | Super Admin "Download DB backup" links once the backup is confirmed.
+    |--------------------------------------------------------------------------
+    */
+    Route::middleware('role:super_admin')
+        ->get('/superadmin/database-backup', [Admin\DatabaseBackupController::class, 'show'])
+        ->name('superadmin.database-backup');
 
     /*
     |--------------------------------------------------------------------------
