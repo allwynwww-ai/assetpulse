@@ -38,7 +38,7 @@ class PmScheduleController extends Controller
 
     public function create(Request $request)
     {
-        $pm = new PmSchedule(['frequency_unit' => 'months', 'frequency_interval' => 1, 'alert_days_before' => 7, 'start_date' => now(), 'asset_id' => $request->asset, 'is_active' => true]);
+        $pm = new PmSchedule(['frequency_unit' => 'months', 'frequency_interval' => 1, 'alert_days_before' => 7, 'auto_create_wo' => true, 'wo_lead_days' => 3, 'start_date' => now(), 'asset_id' => $request->asset, 'is_active' => true]);
 
         return view('maintenance.pm-form', $this->lookups() + ['pm' => $pm]);
     }
@@ -100,8 +100,11 @@ class PmScheduleController extends Controller
             'estimated_hours' => ['nullable', 'numeric', 'min:0'],
             'assigned_to' => ['nullable', 'string', 'max:255'],
             'checklist' => ['nullable', 'string', 'max:4000'],
+            'wo_lead_days' => ['nullable', 'integer', 'min:0', 'max:90'],
         ], ['meter_current_reading.gte' => 'Current reading cannot be lower than the reading at last service.']);
         $data['is_active'] = $request->boolean('is_active');
+        $data['auto_create_wo'] = $request->boolean('auto_create_wo');
+        $data['wo_lead_days'] = (int) ($data['wo_lead_days'] ?? 3);
         $data['estimated_cost'] ??= 0;
         unset($data['next_due_date']);
 
@@ -120,5 +123,15 @@ class PmScheduleController extends Controller
             'assets' => Asset::whereHas('status', fn ($q) => $q->whereNotIn('code', ['DISPOSED', 'SCRAPPED']))->orderBy('asset_code')->get(['id', 'asset_code', 'name']),
             'vendors' => Vendor::orderBy('name')->pluck('name', 'id'),
         ];
+    }
+
+    /** Raise work orders for every PM that has fallen due (same logic as the daily job). */
+    public function generate(\App\Services\PmWorkOrderGenerator $gen)
+    {
+        $res = $gen->run();
+
+        return redirect()->route('work-orders.index', ['auto' => 1])->with('success', $res['created']
+            ? $res['created'].' work '.str('order')->plural($res['created']).' raised from due PM schedules ('.collect($res['work_orders'])->pluck('wo_number')->implode(', ').').'
+            : 'No PM schedules are due for a new work order.');
     }
 }

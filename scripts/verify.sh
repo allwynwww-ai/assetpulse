@@ -274,6 +274,18 @@ expect "$tmp/none" GET /cron/daily 404
 J=$(login auditor@precisionpolymers.in)
 expect $J GET /alerts 200
 expect $J POST /alerts/run 403
+echo "== Feature: auto work orders from PM"
+J=$(login admin@precisionpolymers.in)
+expect $J GET /pm-schedules 200; body_has "Raise due WOs"
+expect $J POST /pm-schedules/generate-work-orders 302
+expect $J GET "/work-orders?auto=1" 200; body_has "AUTO · PM"
+expect $J POST /pm-schedules/generate-work-orders 302
+N1=$(cd "$(dirname "$0")/.." && php artisan tinker --execute='echo \App\Models\WorkOrder::withoutGlobalScopes()->where("auto_generated",1)->count();' 2>/dev/null | tail -1)
+expect $J POST /pm-schedules/generate-work-orders 302
+N2=$(cd "$(dirname "$0")/.." && php artisan tinker --execute='echo \App\Models\WorkOrder::withoutGlobalScopes()->where("auto_generated",1)->count();' 2>/dev/null | tail -1)
+if [ "$N1" = "$N2" ] && [ "${N1:-0}" -gt 0 ]; then PASS=$((PASS+1)); else FAIL=$((FAIL+1)); echo "  FAIL auto WO duplicates ($N1 -> $N2)"; fi
+J=$(login auditor@precisionpolymers.in)
+expect $J POST /pm-schedules/generate-work-orders 403
 # __FEATURE_CHECKS__
 
 echo; echo "PASSED: $PASS  FAILED: $FAIL"

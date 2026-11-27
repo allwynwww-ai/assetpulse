@@ -30,7 +30,7 @@ class EmailAlertsTest extends TestCase
         $this->admin = User::where('email', 'admin@precisionpolymers.in')->firstOrFail();
         // Start from a clean slate: no expiries anywhere in the demo data, no PMs due
         Asset::withoutGlobalScope(CompanyScope::class)->update(['warranty_expiry_date' => null, 'insurance_expiry_date' => null, 'amc_expiry_date' => null]);
-        PmSchedule::withoutGlobalScope(CompanyScope::class)->update(['next_due_date' => now()->addYear()->toDateString()]);
+        PmSchedule::withoutGlobalScope(CompanyScope::class)->update(['next_due_date' => now()->addYear()->toDateString(), 'auto_create_wo' => false]);
         AlertLog::withoutGlobalScope(CompanyScope::class)->delete();
         JobRun::query()->delete();
     }

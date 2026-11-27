@@ -14,7 +14,7 @@ class PmSchedule extends TenantModel
     {
         return [
             'start_date' => 'date', 'last_done_date' => 'date', 'next_due_date' => 'date',
-            'estimated_cost' => 'decimal:2', 'estimated_hours' => 'decimal:2', 'is_active' => 'boolean',
+            'estimated_cost' => 'decimal:2', 'estimated_hours' => 'decimal:2', 'is_active' => 'boolean', 'auto_create_wo' => 'boolean', 'wo_lead_days' => 'integer',
             'frequency_interval' => 'integer', 'alert_days_before' => 'integer',
         ];
     }

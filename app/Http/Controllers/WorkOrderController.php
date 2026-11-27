@@ -21,6 +21,7 @@ class WorkOrderController extends Controller
             ->when($request->filled('q'), fn ($q) => $q->where(fn ($w) => $w->whereLike('wo_number', "%{$request->q}%")->orWhereLike('title', "%{$request->q}%")
                 ->orWhereHas('asset', fn ($a) => $a->withTrashed()->whereLike('asset_code', "%{$request->q}%")->orWhereLike('name', "%{$request->q}%"))))
             ->when($request->filled('type'), fn ($q) => $q->where('type', $request->type))
+            ->when($request->boolean('auto'), fn ($q) => $q->where('auto_generated', true))
             ->when($request->input('status') === 'open', fn ($q) => $q->whereIn('status', ['open', 'in_progress', 'on_hold']))
             ->when($request->filled('status') && $request->status !== 'open', fn ($q) => $q->where('status', $request->status))
             ->when($request->filled('from'), fn ($q) => $q->where('reported_date', '>=', $request->from))

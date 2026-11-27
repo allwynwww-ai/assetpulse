@@ -14,7 +14,7 @@
             @endif
         </x-page-header>
         <div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
-            <span class="rounded-md bg-brand-50 px-2 py-0.5 font-mono text-xs font-semibold text-brand-700 ring-1 ring-brand-200">{{ $wo->wo_number }}</span>
+            <span class="rounded-md bg-brand-50 px-2 py-0.5 font-mono text-xs font-semibold text-brand-700 ring-1 ring-brand-200">{{ $wo->wo_number }}</span>@if ($wo->auto_generated)<span class="rounded-md bg-violet-500/10 px-2 py-0.5 text-xs font-semibold text-violet-700 dark:text-violet-300" title="Raised automatically from a PM schedule{{ $wo->pm_due_date ? ', due '.$wo->pm_due_date->format('d M Y') : '' }}">Auto from PM</span>@endif
             <x-pill :value="$wo->status"/> <x-pill :value="$wo->type"/> <x-pill :value="$wo->priority">{{ ucfirst($wo->priority) }} priority</x-pill>
         </div>
     </x-slot>

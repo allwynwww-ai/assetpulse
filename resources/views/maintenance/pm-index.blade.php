@@ -3,6 +3,7 @@
     <x-slot name="header">
         <x-page-header title="Preventive Maintenance" subtitle="Schedules by calendar, running hours or mould shots, with next-due tracking." icon="wrench" :crumbs="['Maintenance' => null, 'PM schedules' => null]">
             <a href="{{ route('work-orders.index') }}" class="btn-secondary"><x-icon name="clipboard" class="h-4 w-4"/> Work orders</a>
+            @if ($canWrite)<form method="POST" action="{{ route('pm-schedules.generate') }}">@csrf<button class="btn-secondary" title="Raise work orders for PM schedules that are due"><x-icon name="zap" class="h-4 w-4"/> Raise due WOs</button></form>@endif
             @if ($canWrite)<a href="{{ route('pm-schedules.create') }}" class="btn-primary"><x-icon name="plus" class="h-4 w-4"/> New schedule</a>@endif
         </x-page-header>
     </x-slot>
@@ -34,7 +35,7 @@
                     @endphp
                     <tr>
                         <td><a href="{{ route('assets.show', $pm->asset_id) }}" class="font-mono text-xs font-semibold text-brand-700">{{ $pm->asset?->asset_code }}</a><div class="line-clamp-2 min-w-[11rem] max-w-[16rem] text-sm text-slate-700" title="{{ $pm->asset?->name }}">{{ $pm->asset?->name }}</div><div class="text-xs text-slate-400">{{ $pm->asset?->location?->name }}</div></td>
-                        <td class="min-w-[14rem]"><div class="line-clamp-2 text-sm font-medium text-slate-800" title="{{ $pm->title }}">{{ $pm->title }}</div><div class="text-xs text-slate-400">{{ $pm->code }} {{ $pm->assigned_to ? '· '.$pm->assigned_to : '' }}</div></td>
+                        <td class="min-w-[14rem]"><div class="line-clamp-2 text-sm font-medium text-slate-800" title="{{ $pm->title }}">{{ $pm->title }}</div><div class="text-xs text-slate-400">{{ $pm->code }} {{ $pm->assigned_to ? '· '.$pm->assigned_to : '' }}@if ($pm->auto_create_wo) <span class="ml-1 rounded bg-brand-500/10 px-1.5 py-px text-[10px] font-semibold text-brand-600 dark:text-brand-300" title="Work orders raised automatically {{ $pm->wo_lead_days }} days before due">AUTO WO</span>@endif</div></td>
                         <td class="min-w-[7rem] text-sm">Every {{ number_format($pm->frequency_interval) }} {{ strtolower(\App\Models\PmSchedule::FREQUENCY_UNITS[$pm->frequency_unit] ?? $pm->frequency_unit) }}</td>
                         <td class="whitespace-nowrap text-sm">{{ fmt_date($pm->last_done_date) }}</td>
                         <td class="whitespace-nowrap">

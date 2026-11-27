@@ -120,6 +120,17 @@ Approval requests and decisions are emailed immediately. Each milestone is email
 **Mail settings (Render → Environment):** `MAIL_MAILER` defaults to `log`, which writes emails to the service log and delivers nothing. To deliver email, set:
 `MAIL_MAILER=smtp`, `MAIL_HOST` (e.g. smtp.gmail.com, smtp.zoho.in, email-smtp.ap-south-1.amazonaws.com, smtp-relay.brevo.com), `MAIL_PORT` (587, or 465), `MAIL_SCHEME` (leave empty for STARTTLS on 587; `smtps` for 465), `MAIL_USERNAME`, `MAIL_PASSWORD` (an app password or SMTP key), `MAIL_FROM_ADDRESS` (a sender verified with that provider) and `MAIL_FROM_NAME=AssetPulse`. To check delivery, use **Alerts → Send me a test**.
 
+## Auto work orders from PM schedules
+
+Each PM schedule has **Raise work orders automatically** (on by default) and **Raise WO days before due** (default 3). The daily job, or **PM schedules → Raise due WOs**, creates a preventive work order with these rules:
+- **Calendar PMs** get a work order once `next_due_date` falls within the lead days.
+- **Meter PMs** (running hours or shots) get one once the units since the last service reach the interval, or once the forecast due date falls within the lead days.
+- **Work order contents:** the PM's title, checklist, vendor and assignee. Priority is *high* if the PM is already overdue.
+- **No duplicates:** nothing is created while the schedule has an open, in-progress or on-hold work order. A unique index on (company, schedule, `pm_due_date`) also allows only one work order per due date, even if two runs overlap.
+- **Next occurrence:** completing the work order rolls the schedule forward as before, and the next occurrence gets its own work order.
+
+Auto work orders are marked **AUTO · PM** in the list (filter with `?auto=1`). They also appear in the PM email digest.
+
 ## Logins (password for all: `password`)
 
 | Role | Email | Company |

@@ -21,6 +21,15 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Daily jobs and alert sources contributed by modules (see App\Services\Alerts\DailyJobs)
+        \App\Services\Alerts\DailyJobs::register('pm_work_orders', fn ($today) => app(\App\Services\PmWorkOrderGenerator::class)->run($today));
+        \App\Services\Alerts\AlertCollector::register('auto_work_orders', fn ($today) => \App\Models\WorkOrder::with('asset:id,asset_code,name')
+            ->where('auto_generated', true)->where('created_at', '>=', $today->copy()->subDay())->whereIn('status', ['open', 'in_progress', 'on_hold'])->get()
+            ->map(fn ($wo) => ['key' => 'woauto:'.$wo->id, 'category' => 'pm', 'tone' => 'brand', 'icon' => 'wrench',
+                'title' => 'Work order '.$wo->wo_number.' raised automatically – '.$wo->title,
+                'detail' => ($wo->asset?->asset_code ?? '').' '.($wo->asset?->name ?? '').' · scheduled '.($wo->scheduled_date?->format('d M Y') ?? '—'),
+                'date' => $wo->scheduled_date?->toDateString(), 'days' => 0, 'url' => route('work-orders.show', $wo), 'roles' => null])->all());
+
         // Behind Render's TLS-terminating proxy: always generate https:// URLs in production
         // (trustProxies('*') in bootstrap/app.php makes request->secure() correct as well).
         if ($this->app->isProduction() || filter_var(env('FORCE_HTTPS', false), FILTER_VALIDATE_BOOL)) {

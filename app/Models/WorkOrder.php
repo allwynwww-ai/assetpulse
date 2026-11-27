@@ -13,7 +13,7 @@ class WorkOrder extends TenantModel
     protected function casts(): array
     {
         return [
-            'reported_date' => 'date', 'scheduled_date' => 'date', 'started_at' => 'datetime', 'completed_at' => 'datetime',
+            'reported_date' => 'date', 'scheduled_date' => 'date', 'pm_due_date' => 'date', 'auto_generated' => 'boolean', 'started_at' => 'datetime', 'completed_at' => 'datetime',
             'downtime_hours' => 'decimal:2', 'labour_cost' => 'decimal:2', 'parts_cost' => 'decimal:2',
             'external_cost' => 'decimal:2', 'total_cost' => 'decimal:2',
         ];

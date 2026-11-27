@@ -161,6 +161,7 @@ Route::middleware('auth')->group(function () {
             Route::get('transfers/create', [TransferController::class, 'create'])->name('transfers.create');
             Route::post('transfers', [TransferController::class, 'store'])->name('transfers.store');
 
+            Route::post('pm-schedules/generate-work-orders', [PmScheduleController::class, 'generate'])->name('pm-schedules.generate');
             Route::get('pm-schedules/create', [PmScheduleController::class, 'create'])->name('pm-schedules.create');
             Route::post('pm-schedules', [PmScheduleController::class, 'store'])->name('pm-schedules.store');
             Route::get('pm-schedules/{pmSchedule}/edit', [PmScheduleController::class, 'edit'])->name('pm-schedules.edit');
