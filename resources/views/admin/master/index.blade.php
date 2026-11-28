@@ -5,7 +5,6 @@
                 <a href="{{ route($routeName.'.create') }}" class="btn-primary"><x-icon name="plus" class="h-4 w-4"/> New {{ $singular }}</a>
             @endif
             @if (($routeName ?? '') === 'admin.companies' && auth()->user()?->isSuperAdmin())
-                {{-- TEMPORARY: remove with DatabaseBackupController --}}
                 <a href="{{ route('superadmin.database-backup') }}" class="btn-secondary"><x-icon name="download" class="h-4 w-4"/> Download DB backup</a>
             @endif
         </x-page-header>

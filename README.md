@@ -81,7 +81,7 @@ SIGTERM stops both processes gracefully.
 **Free-tier caveats.**
 - **No persistent disk.** Asset photos and attachments go to `storage/app` inside the container, and **they are lost on every redeploy, restart or spin-down**. For real use, move to a paid instance with a Render Disk mounted at `/var/www/html/storage/app`, or switch the `public`/`local` disks to S3-compatible storage.
 - **Free web services sleep after about 15 minutes without traffic.** The next request waits roughly a minute while the container boots and re-runs migrations, which are quick no-ops.
-- **Free PostgreSQL expires 30 days after creation** unless you upgrade it. It has 1 GB of storage and no backups. Export with `pg_dump` if the data matters.
+- **The Blueprint's free Render PostgreSQL expires 30 days after creation** and has no managed backups. The live app now uses a Neon Postgres database (AWS Singapore, free plan) instead. Take backups with the in-app Super Admin download described under [Database backups](#database-backups).
 - Free instances have 512 MB of RAM and a shared CPU. php-fpm is capped at 6 children, and big PDF or Excel exports are slower than locally.
 - `QUEUE_CONNECTION=sync` and `MAIL_MAILER=log`: there is no worker on the free tier, and mail is written to the logs.
 
@@ -95,6 +95,14 @@ docker run --rm --network host -e PORT=18080 -e APP_KEY="$(openssl rand -base64 
 ```
 
 Use `APP_ENV=staging` for plain-HTTP local testing, because `production` forces https URLs.
+
+## Database backups
+
+A signed-in **Super Admin** can download a full SQL dump from **Download DB backup** (`/superadmin/database-backup`), also linked from the Platform menu and the companies list. The route is limited to `auth` plus `role:super_admin`. Each download writes a `backup_downloaded` entry to the platform audit log.
+
+The dump is generated **inside the web service** with `pg_dump` (plain SQL, `--no-owner --no-acl`). Production is Neon Postgres 17 in AWS Singapore. A developer machine or agent box cannot open a direct Postgres connection to Neon (the sandbox egress proxy does not forward the Postgres protocol), so this in-app route is the supported backup method rather than running `pg_dump` from the box.
+
+The file starts with a comment header (generated time in IST, per-table row counts, assets per company) followed by the schema and data (`CREATE TABLE`, and `COPY` from `pg_dump` or `INSERT INTO` from the PHP fallback). Restore it into a Postgres 17 database with `psql`, after dropping and recreating the `public` schema if the target is not empty.
 
 ## Opening register import
 

@@ -33,9 +33,7 @@ Route::middleware('auth')->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | TEMPORARY: Super Admin full-database backup download.
-    | Remove this route together with Admin\DatabaseBackupController and the
-    | Super Admin "Download DB backup" links once the backup is confirmed.
+    | Super Admin: full-database backup download
     |--------------------------------------------------------------------------
     */
     Route::middleware('role:super_admin')

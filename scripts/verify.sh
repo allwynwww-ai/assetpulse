@@ -41,6 +41,7 @@ expect $J GET /admin/asset-categories/1 200
 expect $J GET /admin/asset-categories/1/edit 200
 expect $J GET /admin/company-profile 200
 expect $J GET /admin/companies 403
+expect $J GET /superadmin/database-backup 403
 expect $J GET "/assets?q=IMM-0001" 200; body_has "IMM-0001"; body_lacks "ACME Secret"
 expect $J GET "/assets?q=Engel&category=1" 200
 # search is case-insensitive on every driver (LIKE on MySQL, ILIKE on PostgreSQL)
@@ -247,6 +248,9 @@ expect $J GET /admin/companies/1 200
 expect $J GET /admin/companies/1/edit 200
 expect $J GET /admin/users 200
 expect $J GET /admin/audit-logs 200
+expect $J GET /superadmin/database-backup 200
+body_has "AssetPulse database backup"
+body_has "CREATE TABLE"
 expect $J GET /assets 302
 expect $J POST /admin/companies/1/enter 302
 expect $J GET /dashboard 200

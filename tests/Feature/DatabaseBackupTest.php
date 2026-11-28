@@ -7,7 +7,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** TEMPORARY endpoint: only the Super Admin can download a full SQL dump. */
+/** Only the Super Admin can download a full SQL dump of the database. */
 class DatabaseBackupTest extends TestCase
 {
     use RefreshDatabase;
@@ -56,8 +56,23 @@ class DatabaseBackupTest extends TestCase
         $this->assertStringContainsString('Per-table row counts at backup time:', $body);
         $this->assertStringContainsString('companies:', $body);
         $this->assertStringContainsString('users:', $body);
-        $this->assertStringContainsString('INSERT INTO', $body);
+        // pg_dump uses COPY; the PHP fallback and MySQL dumps use INSERT INTO.
+        // CREATE TABLE is present in every format this endpoint can emit.
+        $this->assertStringContainsString('CREATE TABLE', $body);
+        $this->assertTrue(
+            str_contains($body, 'INSERT INTO')
+            || str_contains($body, "COPY ")
+            || str_contains($body, 'PostgreSQL database dump'),
+            'Dump should contain table data (INSERT or COPY) or a pg_dump header'
+        );
         $this->assertStringContainsString($super->email, $body);
+
+        preg_match('/filename="?(assetpulse-backup-\d{8}-\d{4}\.sql)"?/', $disposition, $match);
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $super->id,
+            'event' => 'backup_downloaded',
+            'auditable_label' => $match[1] ?? null,
+        ]);
     }
 
     public function test_super_admin_sees_the_download_link_and_others_do_not(): void

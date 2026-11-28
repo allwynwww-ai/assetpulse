@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -10,12 +12,11 @@ use Symfony\Component\Process\Process;
 use Throwable;
 
 /**
- * TEMPORARY: streams a full SQL dump of the database for the platform Super Admin.
+ * Streams a full SQL dump of the database for the platform Super Admin.
  *
- * Added so a backup can be downloaded from inside the Render private network
- * (external Postgres connections are blocked by an empty IP allow list).
- * Remove this controller, its route, and the Super Admin nav/header links
- * once the user confirms they have the backup.
+ * The dump is generated inside the web service, which can reach the database
+ * (Neon Postgres in production). Direct connections from a developer machine
+ * or agent box are not always possible, so this is the supported backup path.
  */
 class DatabaseBackupController extends Controller
 {
@@ -26,6 +27,8 @@ class DatabaseBackupController extends Controller
         $generatedAt = now('Asia/Kolkata');
         $filename = 'assetpulse-backup-'.$generatedAt->format('Ymd-Hi').'.sql';
         $path = $this->writeDump($generatedAt);
+
+        $this->auditDownload($request, $filename, $generatedAt);
 
         return response()->streamDownload(function () use ($path) {
             try {
@@ -41,6 +44,28 @@ class DatabaseBackupController extends Controller
         }, $filename, [
             'Content-Type' => 'application/sql; charset=UTF-8',
             'Cache-Control' => 'no-store',
+        ]);
+    }
+
+    private function auditDownload(Request $request, string $filename, \DateTimeInterface $generatedAt): void
+    {
+        $user = $request->user();
+
+        AuditLog::create([
+            'company_id' => null,
+            'user_id' => $user->id,
+            'user_name' => $user->name,
+            'event' => 'backup_downloaded',
+            'auditable_type' => User::class,
+            'auditable_id' => $user->id,
+            'auditable_label' => mb_substr($filename, 0, 250),
+            'new_values' => [
+                'filename' => $filename,
+                'generated_at' => $generatedAt->format('Y-m-d H:i:s').' IST',
+            ],
+            'url' => mb_substr($request->fullUrl(), 0, 2000),
+            'ip_address' => $request->ip(),
+            'user_agent' => mb_substr((string) $request->userAgent(), 0, 500),
         ]);
     }
 
@@ -196,7 +221,7 @@ class DatabaseBackupController extends Controller
     {
         $lines = [
             '-- AssetPulse database backup',
-            '-- TEMPORARY download generated from inside the application.',
+            '-- Downloaded by a platform Super Admin from the application.',
             '-- Generated: '.$generatedAt->format('Y-m-d H:i:s').' IST (Asia/Kolkata)',
             '-- Schema: public (or the default schema on this connection)',
             '--',
